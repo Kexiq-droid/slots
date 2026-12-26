@@ -1,0 +1,12 @@
+node_modules
+.git
+.local
+.env
+**/.env
+**/.env.*
+.env.*
+dist
+*.md
+*.txt
+*.log
+sloti-source.zip

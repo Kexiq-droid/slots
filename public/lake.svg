@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 500">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#98b9fa"/><stop offset="1" stop-color="#ffe2cf"/></linearGradient>
+ <linearGradient id="water" x2="0" y2="1"><stop stop-color="#ffd1ad"/><stop offset=".54" stop-color="#8ecbcc"/><stop offset="1" stop-color="#5085b5"/></linearGradient>
+ <path id="pine" d="M0 0l-2-9-33 3 19-28-14 3 19-30-10 2 17-28-8 1 12-36 13 36-8-2 17 30-10-4 18 32-13-4 19 29-34-4-1 9z"/>
+ <g id="wood"><use href="#pine" transform="translate(0 4) scale(.9)"/><use href="#pine" transform="translate(30 -3) scale(.67)"/><use href="#pine" transform="translate(58 8) scale(1.34)"/><use href="#pine" transform="translate(92 3) scale(.95)"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h700v310H0z"/>
+<circle cx="296" cy="189" r="115" fill="#fff5c9"/>
+<g fill="#fff6f1" opacity=".8"><path d="M0 143l145-2q-22-21-46-15q-44-35-99-9M408 93h230l-65-7q-20-20-47-10q-29-17-63 7Z"/></g>
+<path stroke="#496089" stroke-width="4" fill="none" stroke-linecap="round" d="M366 87q13-2 19 9q6-11 20-10M408 70q12-1 14 6q6-8 14-8M397 124q8 0 14 7q1-7 12-9"/>
+<path fill="#959edf" d="M0 178l125 4 120 67 110-31 85-54 75 29 86-47 99-26v197H0Z"/>
+<path fill="#687bc3" d="M0 136l65 25 114 55 138 61 39-2 110-40 37-3 197-83v166H0Z"/>
+<path fill="#406e9d" d="M0 211q99 0 304 91H0M700 188Q588 200 398 300h302Z"/>
+<path fill="url(#water)" d="M0 289h700v211H0z"/>
+<g stroke="#ffeeba" stroke-width="5" stroke-linecap="round"><path d="M204 292h187m-129 11h81m-108 12h112m-68 12h25m-27 21h85m-157 16h65m16 20h36m-30 20h53"/></g>
+<g fill="#29607b"><use href="#wood" transform="translate(0 303) scale(.84)"/><use href="#wood" transform="translate(91 303) scale(.5)"/><use href="#wood" transform="translate(480 306) scale(.44)"/><use href="#wood" transform="translate(540 306) scale(.69)"/><use href="#wood" transform="translate(616 305) scale(1)"/>
+<path d="M0 290Q154 292 211 320H0M700 273L430 311H700Z"/></g>
+<path d="M346 361h108l-14 12h-75Z" fill="#3c3669"/>
+<path d="M403 355l-51-1 51-91Z" fill="#fff8d9"/>
+<path d="M409 355h37l-37-68Z" fill="#ff845e"/>
+<path stroke="#416693" stroke-width="4" stroke-linecap="round" d="M373 386h62m-45 8h32"/>
+<g fill="#234365"><use href="#wood" transform="translate(0 443) scale(1.69)"/><use href="#wood" transform="translate(521 485) scale(1.3)"/><use href="#pine" transform="translate(683 466) scale(2.36)"/>
+<path d="M0 370Q123 390 315 500H0M700 353Q641 385 407 500H700Z"/></g>
+</svg>

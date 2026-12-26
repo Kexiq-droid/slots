@@ -1,0 +1,416 @@
+import { beforeAll, afterAll, expect, it } from 'vitest'
+import { database, sandbox, tx } from '../server/db.ts'
+import { makeApp } from '../server/app.ts'
+import { daily, seed } from '../server/demo.ts'
+import { deliver } from '../server/webhooks.ts'
+import { book } from '../server/bookings.ts'
+import { randomUUID } from 'node:crypto'
+import { preview } from '../server/preview.ts'
+
+const root = database()
+let temp: Awaited<ReturnType<typeof sandbox>>, app: Awaited<ReturnType<typeof makeApp>>, base: string
+beforeAll(async () => {
+  temp = await sandbox(root)
+  await seed(temp.pool)
+  app = await makeApp(temp.pool)
+  base = await app.listen({ port: 0, host: '127.0.0.1' })
+})
+afterAll(async () => {
+  await app?.close()
+  await temp?.close()
+  await root.end()
+})
+
+function request(url: string, payload?: object, cookie = '', method?: 'GET' | 'POST' | 'PUT' | 'PATCH') {
+  return app.inject({
+    url: '/api/v1' + url,
+    method: method ?? (payload ? 'POST' : 'GET'),
+    payload,
+    headers: { cookie },
+  })
+}
+const profile = (n: number) => ({
+  phone: '+7999010' + String(n).padStart(4, '0'),
+  firstName: 'Иван',
+  lastName: 'Тестов',
+  code: '0000',
+})
+const session = (res: { headers: Record<string, unknown> }) =>
+  String(res.headers['set-cookie']).split(';')[0]
+const settings = (n: number) => ({
+  timezone: 'Europe/Moscow',
+  bookingFormat: n > 1 ? 'group' : 'individual',
+  maxParticipants: n,
+  rules: daily,
+})
+async function setup(id: number, capacity: number) {
+  const reg = await request('/auth/admin/register', { ...profile(id), businessName: 'Календарь ' + id })
+  expect(reg.statusCode, reg.body).toBe(201)
+  const admin = session(reg),
+    slug = reg.json().slug
+  const save = (n: number) => request('/admin/schedule', settings(n), admin, 'PUT')
+  expect((await save(capacity)).statusCode).toBe(200)
+  const read = async () =>
+    Object.values<{ startsAt: string; free: number }[]>(
+      (await request('/public/calendars/' + slug)).json().days,
+    ).flat()
+  const startsAt = (await read())[15].startsAt
+  const data = (client: number) => ({ ...profile(client), scheduleSlug: slug, startsAt })
+  const reserve = (client: number) => request('/bookings', data(client))
+  const state = async () =>
+    (
+      await temp.pool.query(
+        `SELECT i.booked_count,
+    (SELECT count(*)::int FROM bookings b WHERE b.slot_instance_id=i.id AND b.status='confirmed') AS n,
+    (SELECT count(*)::int FROM outbox_events WHERE payload->'data'->>'business_name'=$2) AS events
+    FROM slot_instances i JOIN schedules s ON s.id=i.schedule_id WHERE public_slug=$1`,
+        [slug, 'Календарь ' + id],
+      )
+    ).rows[0]
+  return { slug, save, read, startsAt, data, reserve, state, admin }
+}
+
+it.each([
+  [1, 20],
+  [3, 12],
+])('атомарно распределяет %i мест при %i запросах', async (capacity, total) => {
+  const cal = await setup(capacity, capacity)
+  const results = await Promise.all(Array.from({ length: total }, (_, i) => cal.reserve(100 + i)))
+  const codes = results.map((r) => r.statusCode)
+  expect(codes.filter((c) => c === 201)).toHaveLength(capacity)
+  expect(codes.filter((c) => c === 409)).toHaveLength(total - capacity)
+  expect(await cal.state()).toEqual({ booked_count: capacity, n: capacity, events: capacity })
+})
+it('дубли одного клиента не расходуют свободные места и не создают событий', async () => {
+  const cal = await setup(4, 5)
+  const codes = (await Promise.all([cal.reserve(300), cal.reserve(300)])).map((r) => r.statusCode)
+  expect(codes.sort()).toEqual([201, 409])
+  expect(await cal.state()).toEqual({ booked_count: 1, n: 1, events: 1 })
+})
+it('снижает лимит 5 → 3 и сохраняет брони при удалении рабочего дня', async () => {
+  const cal = await setup(5, 5)
+  const booked = await Promise.all([301, 302, 303, 304].map(cal.reserve))
+  const cancel = (i: number) =>
+    request('/client/bookings/' + booked[i].json().id + '/cancel', {}, session(booked[i]))
+  const free = async () => (await cal.read()).find((t) => t.startsAt === cal.startsAt)?.free
+  expect((await cal.save(3)).statusCode).toBe(200)
+  expect(await free()).toBe(0)
+  expect((await cal.reserve(305)).statusCode).toBe(409)
+  await cancel(0)
+  expect(await free()).toBe(0)
+  await cancel(1)
+  expect(await free()).toBe(1)
+  expect(
+    (await Promise.all([cal.reserve(306), cal.reserve(307)])).map((r) => r.statusCode).sort(),
+  ).toEqual([201, 409])
+  expect(await cal.state()).toEqual({ booked_count: 3, n: 3, events: 5 })
+  const graph = { ...settings(1), rules: daily.map((r) => ({ ...r, startHour: 1, endHour: 2 })) }
+  expect((await request('/admin/schedule', graph, cal.admin, 'PUT')).statusCode).toBe(200)
+  expect(await free()).toBeUndefined()
+  expect((await cal.reserve(308)).statusCode).toBe(422)
+  const mine = await request('/client/bookings', undefined, session(booked[2]))
+  expect(mine.json()[0].bookingFormat).toBe('group')
+  expect((await cancel(2)).statusCode).toBe(200)
+})
+it('один телефон, два календаря, доступ, двойная отмена и повторная бронь', async () => {
+  const login = await request('/auth/client/verify', { phone: '8 (999) 000-00-03', code: '0000' })
+  const client = session(login)
+  const all = await request('/client/bookings', undefined, client)
+  expect(all.json()).toHaveLength(2)
+  const item = all.json().find((i: { slug: string }) => i.slug === 'anna')
+  const url = '/client/bookings/' + item.id + '/cancel'
+  expect((await request(url, {})).statusCode).toBe(401)
+  const other = session(await request('/auth/client/verify', { phone: '79990000001', code: '0000' }))
+  expect((await request(url, {}, other)).statusCode).toBe(403)
+  expect((await request('/client/bookings/' + randomUUID() + '/cancel', {}, client)).statusCode).toBe(
+    404,
+  )
+  const cancelled = await Promise.all([request(url, {}, client), request(url, {}, client)])
+  expect(cancelled.map((x) => x.statusCode)).toEqual([200, 200])
+  const data = {
+    firstName: 'Анна',
+    lastName: 'Смирнова',
+    phone: '79990000003',
+    startsAt: item.startsAt,
+    scheduleSlug: item.slug,
+  }
+  expect((await request('/bookings', { ...data, phone: profile(77).phone }, client)).statusCode).toBe(
+    401,
+  )
+  expect((await request('/bookings', data, client)).statusCode).toBe(201)
+  const admin = await request('/auth/admin/register', { ...profile(7), phone: '79990000003' })
+  expect(admin.statusCode).toBe(201)
+  expect((await request('/client/bookings', undefined, session(admin))).json()).toHaveLength(3)
+  expect(
+    (await request('/auth/admin/register', { phone: '79990000003', code: '0000' })).json().slug,
+  ).toBe(admin.json().slug)
+})
+it('сервер отклоняет прошлое, время вне сетки, горизонт и отмену начавшейся записи', async () => {
+  const cal = await setup(8, 1)
+  for (const ms of [
+    Date.now() - 3600000,
+    Date.parse(cal.startsAt) + 60000,
+    Date.parse(cal.startsAt) + 15 * 86400000,
+  ]) {
+    const res = await request('/bookings', { ...cal.data(401), startsAt: new Date(ms).toISOString() })
+    expect(res.statusCode).toBe(422)
+  }
+  const r = await cal.reserve(401)
+  await temp.pool.query(
+    `UPDATE slot_instances SET starts_at=now()-interval '10 min',ends_at=now()+interval '50 min'
+    WHERE id=(SELECT slot_instance_id FROM bookings WHERE id=$1)`,
+    [r.json().id],
+  )
+  expect((await request('/client/bookings/' + r.json().id + '/cancel', {}, session(r))).statusCode).toBe(
+    409,
+  )
+  expect((await cal.state()).booked_count).toBe(1)
+})
+it('откат транзакции не оставляет ни слота, ни события', async () => {
+  const cal = await setup(9, 1)
+  await expect(
+    tx(temp.pool, async (db) => {
+      await book(db, cal.data(504))
+      throw Error('откат')
+    }),
+  ).rejects.toThrow('откат')
+  expect(await cal.state()).toBeUndefined()
+  expect(
+    (
+      await temp.pool.query(
+        "SELECT FROM outbox_events WHERE payload->'data'->>'business_name'='Календарь 9'",
+      )
+    ).rowCount,
+  ).toBe(0)
+})
+it('проверяет подпись и доставляет тот же webhook после ответа 500', async () => {
+  const path = '/mock-webhook-receiver'
+  expect((await request(path, {})).statusCode).toBe(401)
+  while (await deliver(temp.pool, base)) {
+    /* deliver earlier events */
+  }
+  await request(path + '/config', { failing: true }, '', 'PATCH')
+  const cal = await setup(10, 1)
+  expect((await cal.reserve(501)).statusCode).toBe(201)
+  expect(await deliver(temp.pool, base)).toBe(1)
+  const last = async () => (await request(path + '/logs')).json().logs[0]
+  const failed = await last()
+  expect(failed).toMatchObject({ status: 500, valid: true })
+  await request(path + '/config', { failing: false }, '', 'PATCH')
+  await temp.pool.query('UPDATE outbox_events SET next_attempt_at=now() WHERE id=$1', [failed.webhookId])
+  await Promise.all([deliver(temp.pool, base), deliver(temp.pool, base)])
+  expect(await last()).toMatchObject({
+    status: 200,
+    valid: true,
+    webhookId: failed.webhookId,
+    body: failed.body,
+  })
+  expect(
+    (await temp.pool.query('SELECT status,attempts FROM outbox_events WHERE id=$1', [failed.webhookId]))
+      .rows[0],
+  ).toEqual({ status: 'sent', attempts: 2 })
+})
+it('демонстрация последнего места изолирована', async () => {
+  const count = async () => (await temp.pool.query('SELECT count(*) FROM bookings')).rows[0].count
+  const before = await count()
+  const result = (await request('/demo/race', {})).json()
+  expect(result).toMatchObject({ booked: 1, confirmed: 1, events: 1 })
+  expect(result.results.filter((r: { status: number }) => r.status === 409)).toHaveLength(19)
+  expect(await count()).toBe(before)
+})
+
+it('после смены часового пояса хранит исходное время и закрывает пересекающиеся слоты', async () => {
+  const cal = await setup(11, 1)
+  const res = await cal.reserve(601)
+  const change = {
+    ...settings(1),
+    timezone: 'Asia/Kolkata',
+    rules: daily.map((d) => ({ ...d, startHour: 0, endHour: 24 })),
+  }
+  expect((await request('/admin/schedule', change, cal.admin, 'PUT')).statusCode).toBe(200)
+  const overlap = (await cal.read()).filter(
+    (s) => Math.abs(Date.parse(s.startsAt) - Date.parse(cal.startsAt)) === 1800000,
+  )
+  expect(overlap).toHaveLength(2)
+  expect(overlap.every((s) => s.free === 0)).toBe(true)
+  const mine = await request('/client/bookings', undefined, session(res))
+  expect(mine.json()[0]).toMatchObject({ startsAt: cal.startsAt, timezone: 'Europe/Moscow' })
+  expect(
+    (await request('/bookings', { ...cal.data(602), startsAt: overlap[0].startsAt })).statusCode,
+  ).toBe(409)
+  await request('/client/bookings/' + res.json().id + '/cancel', {}, session(res))
+  expect(
+    (await request('/bookings', { ...cal.data(602), startsAt: overlap[0].startsAt })).statusCode,
+  ).toBe(201)
+})
+
+it('разграничивает доступ, ограничивает попытки и не принимает произвольный адрес доставки', async () => {
+  const cal = await setup(12, 1)
+  const client = session(await cal.reserve(701))
+  expect((await request('/admin/schedule', undefined, client)).statusCode).toBe(403)
+  expect((await request('/admin/schedule', settings(3), client, 'PUT')).statusCode).toBe(403)
+  expect(
+    (
+      await request(
+        '/admin/schedule',
+        { ...settings(1), webhookUrl: 'http://example.org/' },
+        cal.admin,
+        'PUT',
+      )
+    ).statusCode,
+  ).toBe(422)
+  const external = await app.inject({
+    url: '/api/v1/mock-webhook-receiver/logs',
+    headers: { host: 'example.org' },
+  })
+  expect(external.statusCode).toBe(403)
+  for (let n = 0; n < 5; n++)
+    expect((await request('/auth/client/verify', { ...profile(702), code: '0001' })).statusCode).toBe(
+      401,
+    )
+  expect((await request('/auth/client/verify', profile(702))).statusCode).toBe(429)
+})
+
+it('сохраняет постоянную ссылку, рабочие часы и границы периода', async () => {
+  const cal = await setup(13, 1)
+  const edit = { ...settings(1), rules: daily.map((d) => ({ ...d, endHour: 18 })) }
+  const saved = await request('/admin/schedule', edit, cal.admin, 'PUT')
+  expect(saved.json().slug).toBe(cal.slug)
+  const url = '/public/calendars/' + cal.slug
+  const { days } = (await request(url)).json()
+  expect(Object.keys(days)).toHaveLength(14)
+  const date = Object.keys(days)[3]
+  const range = (await request(url + '?from=' + date + '&to=' + date)).json().days
+  expect(Object.keys(range)).toEqual([date])
+  expect(range[date]).toHaveLength(9)
+  expect(range[date][8].startsAt).toBe(date + 'T14:00:00.000Z')
+  expect(
+    (await request('/admin/schedule', { ...edit, timezone: 'Mars/Olympus' }, cal.admin, 'PUT'))
+      .statusCode,
+  ).toBe(422)
+})
+
+it('одинаковый ключ на 12 параллельных запросах создаёт один чек, одну бронь и одно событие', async () => {
+  const cal = await setup(14, 3)
+  const data = cal.data(820)
+  const send = (payload: object, key = 'same-key') =>
+    app.inject({ method: 'POST', url: '/api/v1/bookings', payload, headers: { 'idempotency-key': key } })
+  const responses = await Promise.all(Array.from({ length: 12 }, () => send(data)))
+  expect(responses.map((r) => r.statusCode)).toEqual(Array(12).fill(201))
+  expect(new Set(responses.map((r) => r.body)).size).toBe(1)
+  expect(responses.filter((r) => r.headers['idempotency-replayed'] === 'true')).toHaveLength(11)
+  expect(await cal.state()).toEqual({ booked_count: 1, n: 1, events: 1 })
+  expect((await send({ ...data, phone: '8' + data.phone.slice(2) })).body).toBe(responses[0].body)
+  expect((await send({ ...data, firstName: 'Павел' })).statusCode).toBe(409)
+  expect((await send({ ...data, code: '1234' })).statusCode).toBe(401)
+  expect((await send(data, 'bad key')).statusCode).toBe(422)
+  expect((await send(data, 'a'.repeat(129))).statusCode).toBe(422)
+  const other = await send(cal.data(821))
+  expect(other.statusCode).toBe(201)
+  expect(other.json().id).not.toBe(responses[0].json().id)
+  await request('/client/bookings/' + responses[0].json().id + '/cancel', {}, session(responses[0]))
+  expect((await send(data)).body).toBe(responses[0].body)
+  expect(await cal.state()).toEqual({ booked_count: 1, n: 1, events: 2 })
+  expect((await send(data, 'next-key')).statusCode).toBe(201)
+  expect(await cal.state()).toEqual({ booked_count: 2, n: 2, events: 3 })
+})
+
+it('ошибка до коммита не расходует ключ, повтор с новыми данными допустим', async () => {
+  const cal = await setup(15, 1)
+  const send = (payload: object) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/v1/bookings',
+      payload,
+      headers: { 'idempotency-key': 'after-rollback' },
+    })
+  expect((await send({ ...cal.data(822), startsAt: '2020-01-01T10:00:00Z' })).statusCode).toBe(422)
+  expect((await send(cal.data(822))).statusCode).toBe(201)
+})
+
+it('Swagger UI загружает локальные ресурсы и описывает маршрут записи', async () => {
+  for (const url of [
+    '/docs',
+    '/docs/',
+    '/docs/swagger-ui.css',
+    '/docs/swagger-ui-bundle.js',
+    '/docs/init.js',
+  ]) {
+    expect((await app.inject({ url })).statusCode).toBe(200)
+  }
+  const doc = (await app.inject({ url: '/openapi.json' })).json()
+  expect(doc.paths['/bookings'].post.parameters[0].name).toBe('Idempotency-Key')
+  expect(doc.paths['/bookings'].post.responses['201'].headers['Idempotency-Replayed']).toBeTruthy()
+  expect((await app.inject({ url: '/docs/json' })).json()).toEqual(doc)
+})
+
+it('демо изолирует сессии, данные и состояние приёмника в разных браузерах', async () => {
+  const gateway = await preview(root)
+  try {
+    const login = async () => {
+      const r = await gateway.inject({
+        method: 'POST',
+        url: '/api/v1/auth/client/verify',
+        payload: { phone: '+79990000003', code: '0000' },
+      })
+      expect(r.statusCode, r.body).toBe(200)
+      expect(r.cookies.every((c) => c.secure && c.httpOnly)).toBe(true)
+      expect(r.cookies).toHaveLength(2)
+      return r.cookies.map((c) => c.name + '=' + c.value).join('; ')
+    }
+    const a = await login(),
+      b = await login()
+    const initial = await gateway.inject({ url: '/api/v1/public/calendars/balance' })
+    const initialCookie = initial.headers['set-cookie']!.toString().split(';')[0]
+    const startsAt = Object.values<{ startsAt: string; free: number }[]>(initial.json().days)
+      .flat()
+      .find((s, i) => i > 4 && s.free === 5)!.startsAt
+    const bookOnce = () =>
+      gateway.inject({
+        url: '/api/v1/bookings',
+        method: 'POST',
+        headers: { cookie: initialCookie, 'idempotency-key': 'first-contact' },
+        payload: { ...profile(902), scheduleSlug: 'balance', startsAt },
+      })
+    const first = await Promise.all([bookOnce(), bookOnce()])
+    expect(first.map((r) => r.statusCode)).toEqual([201, 201])
+    expect(first[0].json().id).toBe(first[1].json().id)
+    const mine = async (cookie: string) =>
+      (await gateway.inject({ url: '/api/v1/client/bookings', headers: { cookie } })).json()
+    const id = (await mine(a))[0].id
+    expect((await mine(b))[0].id).not.toBe(id)
+    const cancel = (cookie: string) =>
+      gateway.inject({
+        url: '/api/v1/client/bookings/' + id + '/cancel',
+        method: 'POST',
+        headers: { cookie },
+      })
+    expect((await cancel(b)).statusCode).toBe(404)
+    expect((await cancel(a)).statusCode).toBe(200)
+    expect((await mine(b))[0].status).toBe('confirmed')
+    const path = '/api/v1/mock-webhook-receiver'
+    await gateway.inject({
+      url: path + '/config',
+      method: 'PATCH',
+      payload: { failing: true },
+      headers: { cookie: a },
+    })
+    expect((await gateway.inject({ url: path + '/logs', headers: { cookie: b } })).json().failing).toBe(
+      false,
+    )
+    expect((await gateway.inject({ url: path, method: 'POST', payload: {} })).statusCode).toBe(403)
+    expect(
+      (await gateway.inject({ url: '/openapi.json' })).json().paths['/mock-webhook-receiver'],
+    ).toBeUndefined()
+    expect(
+      (
+        await gateway.inject({
+          url: '/api/v1/auth/me',
+          headers: { cookie: b, origin: 'https://example.com' },
+        })
+      ).statusCode,
+    ).toBe(403)
+  } finally {
+    await gateway.close()
+  }
+})

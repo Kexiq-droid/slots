@@ -1,0 +1,49 @@
+name: slots-preview
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    mem_limit: 384m
+    cpus: 0.65
+    command: ["postgres","-c","shared_buffers=48MB","-c","work_mem=2MB","-c","max_wal_size=256MB"]
+    environment:
+      POSTGRES_DB: slots_preview
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?Set a unique password for this instance}
+      RUNTIME_PASSWORD: ${DB_RUNTIME_PASSWORD:?Set a separate hex runtime password}
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./deploy/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d slots_preview"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+    logging: &logging
+      driver: json-file
+      options: {max-size: "5m",max-file: "2"}
+  app:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    init: true
+    mem_limit: 280m
+    cpus: 0.75
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:13087:3087"]
+    environment:
+      DATABASE_URL: postgresql://slots_runtime:${DB_RUNTIME_PASSWORD}@db:5432/slots_preview
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3087/healthz').then(r=>process.exit(r.ok?0:1))"]
+      interval: 20s
+      start_interval: 2s
+      start_period: 12s
+      timeout: 5s
+      retries: 4
+    logging: *logging
+volumes:
+  pgdata:

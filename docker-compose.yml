@@ -1,0 +1,38 @@
+name: sloti-cto
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: sloti
+      POSTGRES_PASSWORD: local_demo
+      POSTGRES_DB: sloti
+    ports:
+      - "127.0.0.1:55487:5432"
+    volumes:
+      - data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sloti -d sloti"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:3087:3087"
+    environment:
+      DATABASE_URL: postgresql://sloti:local_demo@db:5432/sloti
+      HOST: 0.0.0.0
+      JWT_SECRET: ${JWT_SECRET:-}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET:-}
+      DEFAULT_WEBHOOK_URL: ${DEFAULT_WEBHOOK_URL:-}
+      WEBHOOK_HOSTS: ${WEBHOOK_HOSTS:-}
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  data:
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${SLOTI_SUBNET:-10.231.127.0/28}
