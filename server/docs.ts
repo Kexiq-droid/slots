@@ -76,6 +76,16 @@ const record = obj({
   endsAt: timestamp,
   status: { ...text, enum: ['confirmed', 'cancelled'] },
 })
+const adminRecord = obj(
+  {
+    ...record.properties,
+    createdAt: timestamp,
+    cancelledAt: { ...timestamp, nullable: true },
+    bookedCount: integer,
+    capacity: integer,
+  },
+  record.required,
+)
 const slug = { ...text, example: 'balance' }
 const login = body(obj({ phone, code }))
 const config = obj({ failing: boolean })
@@ -126,13 +136,22 @@ export function specification(hosted = false) {
     },
     '/auth/logout': { post: operation('Вход', 'Завершить сессию', { responses: { 204: ok } }) },
     '/admin/schedule': {
-      get: operation('Расписание', 'Мой календарь и ближайшие записи', {
+      get: operation('Расписание', 'Мой календарь и записи клиентов', {
         security: secure,
+        parameters: [
+          {
+            in: 'query',
+            name: 'scope',
+            schema: { ...text, enum: ['upcoming', 'all'], default: 'upcoming' },
+            description:
+              'upcoming — будущие подтверждённые записи. all — все записи владельца, включая историю и отмены, с датами создания, отмены и загрузкой слота.',
+          },
+        ],
         responses: {
           200: response(
-            obj({ ...settings, business: text, slug, publicUrl: text, bookings: list(record) }),
+            obj({ ...settings, business: text, slug, publicUrl: text, bookings: list(adminRecord) }),
           ),
-          ...errors(401, 403),
+          ...errors(401, 403, 422),
         },
       }),
       put: operation('Расписание', 'Сохранить расписание', {
@@ -279,7 +298,7 @@ export function specification(hosted = false) {
     openapi: '3.0.3',
     info: {
       title: 'Слоты · API онлайн-записи',
-      version: '1.1.0',
+      version: '1.2.0',
       description:
         'Только вымышленные контакты. Для проверки войдите как клиент +79990000003 с кодом 0000. Сессия сохраняется в HttpOnly cookie.' +
         (hosted ? ' Данные этого браузера временные.' : ''),

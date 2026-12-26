@@ -1,0 +1,1035 @@
+.admin-home {
+  --line: #e9e9f2;
+  --faint: #f8f9fc;
+}
+.admin-title {
+  margin: 30px 0 23px;
+}
+.admin-title h1 {
+  font-size: clamp(26px, 3vw, 32px);
+}
+.admin-sub,
+.admin-actions,
+.admin-sub span,
+.diary-tools,
+.period,
+.diary-filters,
+.find,
+.diary-count,
+.diary-bottom,
+.key,
+.key span,
+.clear,
+.diary-hint,
+.diary-hint button,
+.agenda-caption,
+.list-dates,
+.visit-meta,
+.visit-meta span,
+.contact-line,
+.contact-line a,
+.visit-stat,
+.day-seats,
+.day-visit,
+.no-visits {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.admin-sub {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.admin-sub b {
+  font-weight: 680;
+  overflow-wrap: anywhere;
+  color: #515365;
+  max-width: 480px;
+}
+.admin-sub span,
+.contact-line a,
+.visit-meta span,
+.day-seats,
+.clear {
+  gap: 6px;
+}
+.admin-actions .primary {
+  min-height: 44px;
+  padding: 0 18px;
+  font-size: 14px;
+  gap: 8px;
+}
+.admin-title + .alert {
+  margin-bottom: 16px;
+}
+.diary {
+  position: relative;
+  font-size: 14px;
+}
+.diary button {
+  min-width: 0;
+}
+.diary-tools,
+.period,
+.diary-bottom,
+.diary-hint,
+.agenda-caption,
+.visit-stat {
+  justify-content: space-between;
+}
+.diary-tools {
+  padding: 21px 24px 16px;
+  flex-wrap: wrap;
+}
+.period {
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.diary .arrows {
+  gap: 5px;
+}
+.diary .arrows button {
+  width: 32px;
+  min-height: 34px;
+}
+.date-jump {
+  position: relative;
+  cursor: pointer;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  font-size: 20px;
+  letter-spacing: -0.04em;
+  font-weight: 780;
+  line-height: 1.3;
+}
+.date-jump:hover,
+.date-jump:focus-within {
+  color: var(--purple);
+}
+.date-jump:focus-within {
+  outline: 2px solid #ad9df6;
+  outline-offset: 3px;
+}
+.date-jump svg {
+  color: #77798d;
+}
+.date-jump input {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  opacity: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+.date-jump input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.today-btn {
+  background: var(--lavender);
+  border-radius: 9px;
+  color: #5d3adb;
+  font-size: 13px;
+  font-weight: 750;
+  padding: 8px 13px;
+}
+.today-btn:hover {
+  background: #e5e0fc;
+}
+.view-tabs {
+  background: #f1f2f7;
+  border-radius: 11px;
+}
+.view-tabs button {
+  font-size: 13px;
+  min-height: 32px;
+  padding: 0 15px;
+  border-radius: 8px;
+}
+.diary-filters {
+  padding: 0 24px 18px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.diary-filters select,
+.find,
+.list-dates input {
+  font-size: 13px;
+  font-weight: 610;
+  background: white;
+  border: 1px solid #e0e1ec;
+  border-radius: 10px;
+  height: 39px;
+  color: #4f5269;
+}
+.diary-filters select,
+.list-dates input {
+  width: auto;
+  padding: 0 9px;
+  cursor: pointer;
+}
+.find {
+  width: 255px;
+  padding: 0 11px;
+  color: #84859a;
+  gap: 8px;
+}
+.find input {
+  padding: 0;
+  background: transparent;
+  outline: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
+  font-size: 14px;
+  height: 100%;
+}
+.find:focus-within {
+  outline: 2px solid #bcb2f7;
+}
+.find button {
+  display: flex;
+}
+.diary-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+.diary-count .icon {
+  min-height: 34px;
+  width: 34px;
+  border: 0;
+  color: var(--muted);
+}
+.diary-count .icon svg {
+  width: 16px;
+}
+.clear,
+.diary-hint button {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--purple);
+}
+.clear:hover,
+.diary-hint button:hover {
+  text-decoration: underline;
+}
+.diary-hint,
+.list-dates {
+  padding: 12px 24px;
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  background: #faf9ff;
+  flex-wrap: wrap;
+}
+.diary-hint button {
+  gap: 3px;
+}
+.diary-bottom {
+  border-top: 1px solid var(--line);
+  padding: 17px 24px;
+  flex-wrap: wrap;
+  gap: 13px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.key {
+  gap: 6px 17px;
+  flex-wrap: wrap;
+}
+.key span {
+  gap: 6px;
+  font-size: 12px;
+}
+.key span:before {
+  content: '';
+  height: 8px;
+  width: 8px;
+  border-radius: 50%;
+  background: #8066f2;
+}
+.key span:nth-child(2):before {
+  background: #30b99a;
+}
+.key span:nth-child(3):before {
+  background: #a9afc0;
+}
+.key span:nth-child(4):before {
+  background: #f39d78;
+}
+.key span:nth-child(5):before {
+  background: #5793ee;
+}
+.week-line {
+  display: grid;
+  grid-template-columns: 68px repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+}
+.axis {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 8px;
+  font-size: 12px;
+  color: #7b7c8f;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+.week-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--faint);
+  box-shadow: 0 1px 0 var(--line);
+}
+.week-head button,
+.week-head .axis {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 0;
+  color: #66697e;
+  font-size: 13px;
+}
+.week-head button,
+.hour-cell {
+  border-left: 1px solid var(--line);
+}
+.week-head button b,
+.month-number b {
+  font-size: 15px;
+  display: grid;
+  place-items: center;
+  letter-spacing: -0.025em;
+  color: #373850;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  font-weight: 780;
+}
+.week-head [aria-current='date'] b,
+.month-grid [aria-current='date'] b {
+  color: #fff;
+  background: var(--purple);
+}
+.week-head [aria-current='date'],
+.week-head button:hover {
+  background: #f0edff;
+  color: var(--purple);
+}
+.hour-cell {
+  min-height: 57px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 3px 4px;
+  gap: 3px;
+}
+.hour-cell.today {
+  background: #f9f8ff;
+}
+.hour-cell.off-hours {
+  background: repeating-linear-gradient(130deg, #fafafd, #fafafd 5px, #f2f3f8 5px, #f2f3f8 6px);
+}
+.now-line {
+  position: absolute;
+  inset-inline: 0;
+  background: #f77c66;
+  height: 1.5px;
+  pointer-events: none;
+  z-index: 1;
+}
+.now-line:before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f77c66;
+}
+.visit,
+.mini-visit,
+.day-visit,
+.state {
+  --color: #53566a;
+  --fill: #eff1f6;
+  --accent: #b4b9ca;
+}
+.next {
+  --color: #5534b9;
+  --fill: #eee9ff;
+  --accent: #8964f1;
+}
+.full {
+  --color: #116e5d;
+  --fill: #dff7ef;
+  --accent: #2fbc98;
+}
+.live {
+  --color: #2555c1;
+  --fill: #e2edff;
+  --accent: #5793ee;
+}
+.cancelled {
+  --color: #9e4b25;
+  --fill: #fff0e7;
+  --accent: #f69568;
+}
+.visit,
+.mini-visit,
+.day-visit {
+  background: var(--fill);
+  color: var(--color);
+  border-left: 3px solid var(--accent);
+}
+.visit {
+  text-align: left;
+  padding: 6px 9px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-radius: 7px;
+  gap: 2px;
+  font-size: 12px;
+}
+.visit:hover,
+.day-visit:hover {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.visit span,
+.visit small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  width: 100%;
+}
+.visit span b {
+  font-weight: 780;
+}
+.visit small {
+  width: auto;
+  color: inherit;
+  font-weight: 700;
+  font-size: 11px;
+}
+.visit strong,
+.mini-visit {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+  font-weight: 620;
+}
+.visit em,
+.month-grid em {
+  font-size: 11px;
+  line-height: 1.1;
+  font-style: normal;
+}
+.cancelled strong,
+.struck {
+  text-decoration: line-through;
+}
+.short-week {
+  display: none;
+}
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+}
+.month-grid > span {
+  padding: 10px 0;
+  text-align: center;
+  background: var(--faint);
+  font-size: 13px;
+  color: var(--muted);
+}
+.month-grid button {
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+  flex-direction: column;
+  text-align: left;
+  border-left: 1px solid var(--line);
+  border-top: 1px solid var(--line);
+  min-height: 105px;
+  padding: 5px 7px 8px;
+  transition: background 0.15s;
+}
+.month-grid button:nth-child(7n + 1) {
+  border-left: 0;
+}
+.month-grid .adjacent {
+  background: var(--faint);
+}
+.adjacent .month-number b {
+  color: #9497a9;
+}
+.month-grid button:hover {
+  background: #f3f0ff;
+}
+.month-number {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.month-number small {
+  font-size: 11px;
+  font-weight: 740;
+  background: var(--lavender);
+  color: #6745df;
+  border-radius: 6px;
+  padding: 2px 6px;
+}
+.mini-visit {
+  padding: 3px 5px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+.month-grid em {
+  color: var(--muted);
+  margin: 2px 4px;
+}
+.day-agenda {
+  border-top: 1px solid var(--line);
+  padding-bottom: 18px;
+}
+.agenda-caption,
+.ledger-header {
+  background: var(--faint);
+  padding: 14px 24px;
+  font-size: 14px;
+  color: #63647a;
+  flex-wrap: wrap;
+}
+.agenda-caption b {
+  color: var(--ink);
+  font-size: 15px;
+}
+.day-visit {
+  width: calc(100% - 48px);
+  margin: 15px auto 0;
+  text-align: left;
+  padding: 16px 18px;
+  gap: 25px;
+  border-radius: 11px;
+}
+.slot-time {
+  font-size: 16px;
+  font-weight: 780;
+  white-space: nowrap;
+}
+.slot-time small {
+  display: block;
+  color: inherit;
+  font-weight: 650;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.day-names {
+  flex: 1;
+  display: flex;
+  gap: 4px 20px;
+  flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.day-names small {
+  color: inherit;
+}
+.day-seats {
+  font-size: 13px;
+  font-weight: 690;
+}
+.no-visits {
+  padding: 50px 18px;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+.list-dates label {
+  flex-direction: row;
+  align-items: center;
+  font-size: 13px;
+}
+.ledger-header,
+.ledger-row {
+  display: grid;
+  grid-template-columns: 1.15fr 1.4fr 1fr 0.8fr 18px;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 24px;
+  width: 100%;
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+.ledger-header {
+  font-size: 13px;
+}
+.ledger-header select {
+  width: fit-content;
+  border: none;
+  height: auto;
+  background: transparent;
+  padding: 0 3px 0 0;
+  cursor: pointer;
+  color: var(--purple);
+  font-size: 13px;
+  font-weight: 730;
+}
+.ledger-row {
+  font-size: 14px;
+}
+.ledger-row:hover {
+  background: var(--faint);
+}
+.ledger-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ledger-row small,
+.attendee small {
+  display: block;
+  margin-top: 3px;
+}
+.ledger-row > svg {
+  color: #9497aa;
+}
+.state {
+  background: var(--fill);
+  color: var(--color);
+  border-radius: 8px;
+  width: fit-content;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 710;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.more {
+  margin: 14px auto;
+}
+.diary-dialog {
+  width: min(500px, calc(100vw - 28px));
+  max-width: 100%;
+  max-height: 88dvh;
+  border: none;
+  border-radius: 22px;
+  box-shadow: 0 20px 70px #17113928;
+  color: var(--ink);
+  padding: 0;
+  overscroll-behavior: contain;
+}
+.diary-dialog::backdrop {
+  background: #1b193556;
+  backdrop-filter: blur(3px);
+}
+body:has(.diary-dialog[open]) {
+  overflow: hidden;
+}
+.dialog-inner {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 17px;
+}
+.dialog-inner .row {
+  align-items: center;
+}
+.dialog-inner .icon {
+  flex-shrink: 0;
+}
+.visit-meta {
+  flex-wrap: wrap;
+  font-size: 14px;
+  color: #606279;
+  gap: 18px;
+}
+.visit-meta svg {
+  width: 17px;
+  height: 17px;
+}
+.visit-stat {
+  padding: 13px 15px;
+  font-size: 14px;
+  color: #583fc4;
+  background: #f0edff;
+  border-radius: 12px;
+  flex-wrap: wrap;
+}
+.attendees {
+  display: grid;
+  gap: 10px;
+}
+.attendee {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  min-width: 0;
+}
+.attendee.highlighted {
+  border-color: #ad9df6;
+  background: #fbfaff;
+}
+.attendee strong {
+  overflow-wrap: anywhere;
+}
+.attendee small {
+  font-size: 12px;
+}
+.contact-line {
+  margin: 3px 0;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.contact-line .icon {
+  min-height: 30px;
+  width: 30px;
+  border: 0;
+  color: #77798d;
+}
+.contact-line .icon svg {
+  width: 15px;
+}
+@media (max-width: 980px) {
+  .diary-tools,
+  .diary-filters,
+  .diary-bottom {
+    padding-inline: 16px;
+  }
+  .view-tabs button {
+    padding-inline: 10px;
+  }
+  .period {
+    gap: 9px;
+  }
+  .date-jump {
+    font-size: 17px;
+  }
+  .hour-cell {
+    padding: 3px 2px;
+  }
+  .visit {
+    padding-inline: 5px;
+  }
+  .week-line {
+    grid-template-columns: 50px repeat(7, minmax(0, 1fr));
+  }
+  .admin-title {
+    flex-wrap: wrap;
+  }
+  .find {
+    width: 210px;
+  }
+  .ledger-row,
+  .ledger-header {
+    padding-inline: 15px;
+    gap: 8px;
+  }
+}
+@media (max-width: 760px) {
+  .admin-title {
+    margin: 22px 0 16px;
+  }
+  .admin-sub {
+    font-size: 13px;
+  }
+  .admin-actions,
+  .diary-tools,
+  .admin-title > div {
+    width: 100%;
+  }
+  .admin-actions > * {
+    flex: 1;
+  }
+  .admin-actions .secondary,
+  .admin-actions .primary {
+    padding: 0 7px;
+    font-size: 13px;
+    min-height: 41px;
+    gap: 6px;
+  }
+  .diary-tools {
+    padding: 16px 13px 12px;
+    gap: 13px;
+  }
+  .period {
+    width: 100%;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .date-jump {
+    font-size: 16px;
+    gap: 1px;
+    flex: 1;
+    justify-content: center;
+    text-align: center;
+  }
+  .today-btn {
+    padding: 8px 9px;
+    font-size: 12px;
+  }
+  .diary .arrows {
+    gap: 3px;
+  }
+  .diary .arrows button {
+    width: 29px;
+    min-height: 32px;
+  }
+  .view-tabs button {
+    padding: 0 3px;
+  }
+  .diary-filters {
+    padding: 0 13px 12px;
+    gap: 8px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .find {
+    grid-column: span 2;
+    width: 100%;
+  }
+  .find input {
+    font-size: 16px;
+  }
+  .diary-filters select {
+    padding-inline: 6px;
+    width: 100%;
+    font-size: 12px;
+  }
+  .diary-count {
+    grid-column: 1/-1;
+    grid-row: 3;
+    gap: 6px;
+  }
+  .diary-count .icon {
+    width: 24px;
+    min-height: 24px;
+  }
+  .diary-hint,
+  .list-dates {
+    padding: 10px 14px;
+  }
+  .diary-bottom {
+    padding: 14px;
+  }
+  .diary-filters .clear {
+    justify-self: start;
+    grid-row: 3;
+    grid-column: 1;
+    z-index: 1;
+  }
+  .week-grid,
+  .key {
+    display: none;
+  }
+  .short-week {
+    display: block;
+  }
+  .mobile-days {
+    padding: 10px;
+    border-top: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .mobile-days button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #6b6d84;
+    font-size: 11px;
+    gap: 3px;
+    background: var(--faint);
+    border-radius: 10px;
+    padding: 6px 0;
+  }
+  .mobile-days strong {
+    font-size: 16px;
+    color: var(--ink);
+  }
+  .mobile-days small {
+    font-size: 11px;
+    font-weight: 720;
+    color: var(--purple);
+  }
+  .mobile-days [aria-pressed='true'] {
+    color: white;
+    background: var(--purple);
+  }
+  .mobile-days [aria-pressed='true'] * {
+    color: white;
+  }
+  .agenda-caption {
+    padding: 12px 14px;
+    font-size: 12px;
+  }
+  .agenda-caption b {
+    font-size: 13px;
+  }
+  .day-visit {
+    display: grid;
+    grid-template-columns: 1fr auto 16px;
+    width: calc(100% - 26px);
+    padding: 12px;
+    margin-top: 11px;
+    gap: 5px 8px;
+  }
+  .slot-time {
+    font-size: 14px;
+  }
+  .slot-time small {
+    font-size: 11px;
+  }
+  .day-names {
+    grid-column: 1/-1;
+    grid-row: 2;
+    display: grid;
+    gap: 3px;
+    font-size: 13px;
+  }
+  .month-grid button {
+    min-height: 61px;
+    padding: 4px;
+  }
+  .month-number {
+    flex-direction: column;
+    gap: 3px;
+  }
+  .month-number b {
+    font-size: 13px;
+    width: 25px;
+    height: 25px;
+  }
+  .mini-visit,
+  .month-grid em,
+  .ledger-header > span {
+    display: none;
+  }
+  .ledger-header {
+    display: flex;
+  }
+  .ledger-row {
+    grid-template-columns: 1fr auto;
+    gap: 5px 10px;
+    padding: 14px;
+    font-size: 13px;
+  }
+  .ledger-row span:first-child {
+    grid-row: 2;
+    grid-column: 1/-1;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .ledger-row span:first-child strong,
+  .ledger-row small {
+    font-size: 12px;
+    color: #676980;
+    margin: 0;
+    font-weight: 560;
+  }
+  .ledger-row span:nth-child(2) {
+    font-size: 15px;
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .ledger-row .state {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 11px;
+  }
+  .ledger-row > svg {
+    display: none;
+  }
+  .ledger-row span:nth-child(3) {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .list-dates label {
+    flex: 1;
+    min-width: 115px;
+    display: grid;
+    gap: 4px;
+  }
+  .list-dates input {
+    width: 100%;
+    font-size: 12px;
+  }
+  .list-dates .clear {
+    width: 100%;
+  }
+  .dialog-inner {
+    padding: 17px;
+    gap: 13px;
+  }
+  .dialog-inner h2 {
+    font-size: 19px;
+  }
+  .attendee {
+    padding: 11px;
+  }
+  .attendee strong {
+    font-size: 14px;
+  }
+  .visit-meta {
+    gap: 7px 15px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 390px) {
+  .admin-actions .secondary,
+  .admin-actions .primary {
+    font-size: 12px;
+    padding: 0 3px;
+    gap: 4px;
+  }
+  .admin-actions {
+    gap: 6px;
+  }
+  .date-jump {
+    font-size: 14px;
+  }
+  .diary-tools {
+    padding-inline: 10px;
+  }
+  .view-tabs button {
+    font-size: 12px;
+  }
+  .diary-filters select {
+    font-size: 11px;
+  }
+  .diary-count {
+    font-size: 12px;
+  }
+}
+@media (max-width: 365px) {
+  .diary-filters .clear + .diary-count {
+    grid-column: 2;
+    text-align: right;
+  }
+  .day-visit {
+    gap: 7px 4px;
+    padding: 10px;
+  }
+  .day-seats {
+    font-size: 12px;
+  }
+}

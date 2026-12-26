@@ -112,6 +112,38 @@ it('снижает лимит 5 → 3 и сохраняет брони при у
   expect(mine.json()[0].bookingFormat).toBe('group')
   expect((await cancel(2)).statusCode).toBe(200)
 })
+it('полный календарь возвращает только свои записи, включая историю, отмены и размер группы', async () => {
+  const url = '/admin/schedule?scope=all'
+  const login = async (n: number) =>
+    session(await request('/auth/client/verify', { phone: '+7999000000' + n, code: '0000' }))
+  const owner = await login(1)
+  expect((await request(url)).statusCode).toBe(401)
+  expect((await request(url, undefined, await login(3))).statusCode).toBe(403)
+  expect((await request('/admin/schedule?scope=nope', undefined, owner)).statusCode).toBe(422)
+  const { bookings } = (await request(url + '&slug=anna', undefined, owner)).json()
+  expect(bookings.length).toBeGreaterThan(20)
+  type Row = {
+    slug: string
+    cancelledAt: string | null
+    status: string
+    startsAt: string
+    bookedCount: number
+    capacity: number
+  }
+  expect(bookings.every((b: Row) => b.slug === 'balance' && b.capacity === 5)).toBe(true)
+  expect(bookings.some((b: Row) => b.status === 'cancelled' && b.cancelledAt)).toBe(true)
+  expect(bookings.some((b: Row) => Date.parse(b.startsAt) < Date.now())).toBe(true)
+  const group = bookings.find((b: Row) => b.bookedCount === 5)
+  expect(
+    bookings.filter((b: Row) => b.startsAt === group.startsAt && b.status === 'confirmed'),
+  ).toHaveLength(5)
+  const upcoming = (await request('/admin/schedule', undefined, owner)).json().bookings
+  expect(
+    upcoming.every((b: Row) => b.status === 'confirmed' && Date.parse(b.startsAt) > Date.now()),
+  ).toBe(true)
+  const other = (await request(url, undefined, await login(2))).json().bookings
+  expect(other.every((b: Row) => b.slug === 'anna' && b.capacity === 1)).toBe(true)
+})
 it('один телефон, два календаря, доступ, двойная отмена и повторная бронь', async () => {
   const login = await request('/auth/client/verify', { phone: '8 (999) 000-00-03', code: '0000' })
   const client = session(login)

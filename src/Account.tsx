@@ -7,6 +7,10 @@ import {
   ChevronRight,
   Clock3,
   Plus,
+  Globe2,
+  Settings2,
+  Link2,
+  CalendarDays,
   Users,
 } from 'lucide-react'
 import {
@@ -25,6 +29,7 @@ import {
   type Settings,
 } from './api'
 import { Code, ContactFields, CopyLink, Loading, Note, Submit } from './common'
+import { AdminCalendar, Popup } from './AdminCalendar'
 
 export function Auth({ admin }: { admin: boolean }) {
   const [signup, register] = useState(false)
@@ -46,7 +51,7 @@ export function Auth({ admin }: { admin: boolean }) {
         ? { ...person, businessName, timezone: defaultZone, code }
         : { phone: person.phone, code }
       await api(admin ? '/auth/admin/register' : '/auth/client/verify', payload)
-      location.assign(admin ? '/admin' : '/my-bookings')
+      location.assign(admin ? (signup ? '/admin?settings' : '/admin') : '/my-bookings')
     } catch (e) {
       setError(message(e))
       setBusy(false)
@@ -134,10 +139,10 @@ export function Auth({ admin }: { admin: boolean }) {
   )
 }
 
-function Details({ item, admin = false }: { item: RecordItem; admin?: boolean }) {
+function Details({ item }: { item: RecordItem }) {
   return (
     <div className="details">
-      <h3>{admin ? item.client : item.business}</h3>
+      <h3>{item.business}</h3>
       <div>
         <Clock3 />
         {dayMonth(item.startsAt, item.timezone)}, {interval(item.startsAt, item.timezone)} ·{' '}
@@ -146,7 +151,6 @@ function Details({ item, admin = false }: { item: RecordItem; admin?: boolean })
       <div>
         <Users />
         {item.bookingFormat === 'group' ? 'Групповая' : 'Индивидуальная'}
-        {admin && ' · ' + item.phone}
       </div>
     </div>
   )
@@ -227,34 +231,96 @@ export function MyBookings() {
 }
 
 export function Admin() {
-  const { data, error, reload } = useLoad<Settings>('/admin/schedule', 12000)
-  if (!data) return <Loading error={error} />
+  const { data, error, reload, refreshing } = useLoad<Settings>('/admin/schedule?scope=all', 12000)
+  const [settings, configure] = useState(new URLSearchParams(location.search).has('settings'))
+  const [sharing, share] = useState(false)
+  if (!data)
+    return error ? (
+      <section className="card loading">
+        <Note error={error} />
+        <a href="/admin">Открыть кабинет заново</a>
+      </section>
+    ) : (
+      <Loading />
+    )
+  const link = location.origin + data.publicUrl
+  const preview = (
+    <a className="secondary" href={data.publicUrl}>
+      Предпросмотр <ArrowUpRight size={17} />
+    </a>
+  )
+  function toggle() {
+    window.history.replaceState(null, '', settings ? '/admin' : '/admin?settings')
+    configure(!settings)
+  }
   return (
-    <>
-      <div className="title">
-        <h1>{data.business}</h1>
-        <a className="secondary" href={data.publicUrl}>
-          Предпросмотр <ArrowUpRight size={17} />
-        </a>
+    <div className="admin-home">
+      <div className="title admin-title">
+        <div>
+          <h1>{settings ? 'Настройки календаря' : 'Календарь записей'}</h1>
+          <div className="admin-sub">
+            <b>{data.business}</b>
+            <span>
+              <Globe2 size={15} />
+              {zoneLabel(data.timezone)}
+            </span>
+          </div>
+        </div>
+        <div className="admin-actions">
+          <button className="secondary" onClick={toggle}>
+            {settings ? (
+              <>
+                <CalendarDays size={17} />К записям
+              </>
+            ) : (
+              <>
+                <Settings2 size={17} />
+                Настройки
+              </>
+            )}
+          </button>
+          {settings ? (
+            preview
+          ) : (
+            <button className="primary" onClick={() => share(true)}>
+              <Link2 size={18} />
+              Ссылка для записи
+            </button>
+          )}
+        </div>
       </div>
       <Note error={error} />
-      <div className="admin-layout">
-        <Editor initial={data} reload={reload} />
-        <div className="stack">
+      <div hidden={settings}>
+        <AdminCalendar
+          key={data.slug + data.timezone}
+          settings={data}
+          reload={reload}
+          refreshing={refreshing}
+        />
+      </div>
+      <div hidden={!settings}>
+        <div className="admin-layout">
+          <Editor key={data.slug} initial={data} reload={reload} />
           <div className="card form">
             <h2>Ссылка для записи</h2>
-            <CopyLink url={location.origin + data.publicUrl} />
-          </div>
-          <div className="card form">
-            <h2>Ближайшие записи · {data.bookings.length}</h2>
-            {data.bookings.map((item) => (
-              <Details key={item.id} item={item} admin />
-            ))}
-            {!data.bookings.length && <p>Пока нет записей. Поделитесь ссылкой с клиентами.</p>}
+            <CopyLink url={link} />
+            <p>Ссылка останется прежней при изменении расписания. Уже созданные записи сохранятся.</p>
+            {location.hostname === 'slots.2alexs.ru' && (
+              <small>Откройте ссылку в этом же браузере, чтобы увидеть изменения на демостенде.</small>
+            )}
           </div>
         </div>
       </div>
-    </>
+      {sharing && (
+        <Popup title="Ссылка для записи" close={() => share(false)}>
+          <CopyLink url={link} />
+          {preview}
+          {location.hostname === 'slots.2alexs.ru' && (
+            <small>На демостенде изменения видны только в этом браузере.</small>
+          )}
+        </Popup>
+      )}
+    </div>
   )
 }
 function Editor({ initial, reload }: { initial: Settings; reload: () => void }) {

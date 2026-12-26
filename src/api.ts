@@ -31,9 +31,15 @@ export interface Rule {
   startHour: number
   endHour: number
 }
+export type AdminBooking = RecordItem & {
+  createdAt: string
+  cancelledAt: string | null
+  bookedCount: number
+  capacity: number
+}
 export type Settings = Info & {
   rules: Rule[]
-  bookings: RecordItem[]
+  bookings: AdminBooking[]
   publicUrl: string
   webhookUrl: string
 }
@@ -63,9 +69,14 @@ export function useLoad<T>(path: string, interval = 0) {
   const [data, setData] = useState<T>()
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
   useEffect(() => {
     let active = true
+    let pending = false
     const refresh = async () => {
+      if (pending) return
+      pending = true
+      setRefreshing(true)
       try {
         const result = await api<T>(path)
         if (active) {
@@ -73,17 +84,28 @@ export function useLoad<T>(path: string, interval = 0) {
           setError('')
         }
       } catch (e) {
-        if (active) setError(message(e))
+        if (active) {
+          if (e instanceof ApiError && [401, 403].includes(e.status)) setData(undefined)
+          setError(message(e))
+        }
+      } finally {
+        pending = false
+        if (active) setRefreshing(false)
       }
     }
     void refresh()
-    const timer = interval ? setInterval(refresh, interval) : undefined
+    const refreshVisible = () => {
+      if (!document.hidden) void refresh()
+    }
+    const timer = interval ? setInterval(refreshVisible, interval) : undefined
+    if (interval) document.addEventListener('visibilitychange', refreshVisible)
     return () => {
       active = false
       clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshVisible)
     }
   }, [path, version, interval])
-  return { data, error, setData, reload: () => setVersion((x) => x + 1) }
+  return { data, error, refreshing, setData, reload: () => setVersion((x) => x + 1) }
 }
 export function message(e: unknown) {
   return e instanceof ApiError ? e.message : 'Сервис недоступен. Попробуйте ещё раз.'

@@ -1,4 +1,4 @@
-import type { Pool } from 'pg'
+import type { Pool, PoolClient } from 'pg'
 import { register } from './auth.ts'
 import { save } from './calendar.ts'
 import { book } from './bookings.ts'
@@ -11,6 +11,71 @@ export const daily = Array.from({ length: 7 }, (_, i) => ({
   endHour: 21,
 }))
 const client = { firstName: 'Анна', lastName: 'Смирнова', phone: '+79990000003' }
+
+// Historical fixtures are imported without emitting notifications. The two
+// future bookings of the shared demo client still use the real API service.
+async function seedDiary(db: PoolClient, id: string, group: boolean) {
+  const people = [
+    'София Морозова',
+    'Кирилл Орлов',
+    'Лиза Волкова',
+    'Илья Белов',
+    'Ольга Фролова',
+    'Виктор Смирнов',
+    'Алиса Соколова',
+    'Нина Лебедева',
+    'Михаил Зайцев',
+    'Инна Романова',
+    'Денис Котов',
+    'Яна Сидорова',
+  ]
+  await db.query(
+    `INSERT INTO users(phone_e164,first_name,last_name)
+    SELECT '+799900002'||lpad(n::text,2,'0'),split_part(full_name,' ',1),split_part(full_name,' ',2)
+    FROM unnest($1::text[]) WITH ORDINALITY AS p(full_name,n)
+    ON CONFLICT (phone_e164) DO NOTHING`,
+    [people],
+  )
+  const samples = []
+  for (let offset = -7; offset <= 6; offset++) {
+    const index = offset + 7
+    const hours = [9 + (index % 3), 13 + ((index * 2) % 3), 17 + (index % 4)]
+    for (const [j, hour] of hours.entries()) {
+      if (offset === 1 && hour === (group ? 10 : 15)) continue
+      const count = group ? ((index + j * 2) % 5) + 1 : 1
+      const cancelled = (index + j * 3) % 8 === 0
+      samples.push({
+        offset_days: offset,
+        hour,
+        first_person: (index * 3 + j * 5) % people.length,
+        total: cancelled ? 0 : count,
+        withdrawn: cancelled || (group && index === 7 && j === 1),
+      })
+    }
+  }
+  await db.query(
+    `WITH fixtures AS (
+    SELECT s.id,s.timezone,s.booking_format,s.max_participants,f.*,
+      (((now() AT TIME ZONE s.timezone)::date+offset_days)+make_interval(hours=>hour)) AT TIME ZONE s.timezone AS start
+    FROM schedules s CROSS JOIN jsonb_to_recordset($2::jsonb)
+      f(offset_days int,hour int,first_person int,total int,withdrawn boolean) WHERE s.id=$1
+  ), slots AS (
+    INSERT INTO slot_instances(schedule_id,starts_at,ends_at,capacity,booked_count)
+    SELECT id,start,start+interval '1 hour',max_participants,total FROM fixtures
+    RETURNING id,starts_at
+  )
+  INSERT INTO bookings(slot_instance_id,client_user_id,client_first_name,client_last_name,client_phone_e164,
+    booking_format,timezone,status,created_at,cancelled_at)
+  SELECT i.id,u.id,u.first_name,u.last_name,u.phone_e164,f.booking_format,f.timezone,
+    CASE WHEN n=f.total THEN 'cancelled' ELSE 'confirmed' END,
+    least(i.starts_at,now())-interval '2 days',
+    CASE WHEN n=f.total THEN least(i.starts_at,now())-interval '1 day' END
+  FROM slots i JOIN fixtures f ON i.starts_at=f.start
+  CROSS JOIN LATERAL generate_series(0,f.total-1+f.withdrawn::int) n
+  JOIN users u ON u.phone_e164='+799900002'||lpad((((f.first_person+n)%$3)+1)::text,2,'0')`,
+    [id, JSON.stringify(samples), people.length],
+  )
+}
 
 export async function seed(pool: Pool) {
   await tx(pool, async (db) => {
@@ -46,6 +111,7 @@ export async function seed(pool: Pool) {
         scheduleSlug: slug,
         startsAt: rows[group ? 1 : 6].starts_at.toISOString(),
       })
+      await seedDiary(db, calendar.id, group)
     }
   })
 }

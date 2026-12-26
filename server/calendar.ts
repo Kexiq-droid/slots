@@ -103,6 +103,9 @@ export function calendarRoutes(app: FastifyInstance, pool: Pool) {
   })
   app.get('/api/v1/admin/schedule', async (req) => {
     const owner = identity(req)
+    const { scope } = z
+      .object({ scope: z.enum(['upcoming', 'all']).default('upcoming') })
+      .parse(req.query)
     return tx(pool, async (db) => {
       const {
         rows: [s],
@@ -124,7 +127,7 @@ export function calendarRoutes(app: FastifyInstance, pool: Pool) {
         bookingFormat: s.booking_format,
         maxParticipants: s.max_participants,
         webhookUrl: s.webhook_url,
-        bookings: await listBookings(db, owner, true),
+        bookings: await listBookings(db, owner, scope),
       }
     })
   })
