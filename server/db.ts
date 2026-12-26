@@ -30,7 +30,7 @@ export async function tx<T>(pool: Pool, action: (db: PoolClient) => Promise<T>) 
 
 export async function migrate(pool: Pool) {
   const sql = await Promise.all(
-    ['001', '002', '003'].map((id) =>
+    ['001', '002', '003', '004'].map((id) =>
       readFile(new URL('./migrations/' + id + '.sql', import.meta.url), 'utf8'),
     ),
   )

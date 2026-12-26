@@ -15,15 +15,17 @@ import { Loading } from './common'
 import { Booking } from './Booking'
 import { Admin, Auth, MyBookings } from './Account'
 import { Monitor, Race } from './Tools'
+import { useInbox, AlertToast } from './Notifications'
 
 const path = location.pathname.replace(/\/$/, '') || '/'
 function App() {
   const { data: me, error, reload } = useLoad<User>('/auth/me')
   const book = path === '/' || path.startsWith('/book/')
   const admin = path.startsWith('/admin')
+  const inbox = useInbox(me, path === '/my-bookings')
   function page(me: User) {
     if (book) return <Booking me={me} slug={path === '/' ? '' : path.slice(6)} onLogin={reload} />
-    if (path === '/my-bookings') return me ? <MyBookings /> : <Auth admin={false} />
+    if (path === '/my-bookings') return me ? <MyBookings inbox={inbox} /> : <Auth admin={false} />
     if (admin) return me?.admin ? <Admin /> : <Auth admin />
     if (path === '/webhooks-monitor') return <Monitor />
     if (path === '/race') return <Race />
@@ -42,9 +44,18 @@ function App() {
               <CalendarDays />
               Запись
             </a>
-            <a href="/my-bookings" className={path === '/my-bookings' ? 'on' : ''}>
+            <a
+              href="/my-bookings"
+              aria-label="Мои записи"
+              className={path === '/my-bookings' ? 'on' : ''}
+            >
               <CalendarCheck2 />
               Мои записи
+              {!!inbox.data?.unread && (
+                <span className="nav-unread" title={'Непрочитанных уведомлений — ' + inbox.data.unread}>
+                  {inbox.data.unread > 99 ? '99+' : inbox.data.unread}
+                </span>
+              )}
             </a>
             <a href="/webhooks-monitor" className={path === '/webhooks-monitor' ? 'on' : ''}>
               <Webhook />
@@ -79,6 +90,7 @@ function App() {
           </div>
         </div>
       </header>
+      {inbox.alert && <AlertToast item={inbox.alert} close={() => inbox.announce(undefined)} />}
       <main className="wrap">{me === undefined ? <Loading error={error} /> : page(me)}</main>
       <footer className="wrap">
         <span>

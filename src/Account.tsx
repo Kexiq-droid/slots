@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { Notifications, type Inbox } from './Notifications'
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -161,13 +162,31 @@ function Details({ item }: { item: RecordItem }) {
     </div>
   )
 }
-export function MyBookings() {
-  const { data, error, reload } = useLoad<RecordItem[]>('/client/bookings', 20000)
+export function MyBookings({ inbox }: { inbox: Inbox }) {
+  const { error, reload } = inbox
+  const data = inbox.data?.bookings
   const [history, historyMode] = useState(false)
+  const [focus, highlight] = useState<{ id: string }>()
+  useEffect(() => {
+    if (!focus) return
+    const node = document.getElementById('booking-' + focus.id)
+    node?.focus({ preventScroll: true })
+    node?.scrollIntoView({ block: 'nearest' })
+    const timer = setTimeout(() => highlight(undefined), 4500)
+    return () => clearTimeout(timer)
+  }, [focus])
   const [pending, setPending] = useState<RecordItem>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
-  if (!data) return <Loading error={error} />
+  if (!data)
+    return error ? (
+      <section className="card loading">
+        <Note error={error} />
+        <a href="/my-bookings">Открыть кабинет заново</a>
+      </section>
+    ) : (
+      <Loading />
+    )
   const future = (b: RecordItem) => b.status === 'confirmed' && Date.parse(b.startsAt) > Date.now()
   const upcoming = data.filter(future),
     past = data.filter((b) => !future(b)).reverse()
@@ -197,6 +216,14 @@ export function MyBookings() {
           Записаться
         </a>
       </div>
+      <Notifications
+        inbox={inbox}
+        show={(b) => {
+          historyMode(!future(b))
+          highlight({ id: b.id })
+          setPending(undefined)
+        }}
+      />
       <div className="tabs">
         <button aria-pressed={!history} onClick={() => historyMode(false)}>
           Предстоящие · {upcoming.length}
@@ -209,7 +236,12 @@ export function MyBookings() {
       <div className="list">
         {!items.length && <div className="card empty">Здесь пока нет записей</div>}
         {items.map((item) => (
-          <div key={item.id} className="card item">
+          <div
+            key={item.id}
+            id={'booking-' + item.id}
+            tabIndex={-1}
+            className={'card item' + (focus?.id === item.id ? ' selected-booking' : '')}
+          >
             <span className="symbol">
               <CalendarCheck2 />
             </span>

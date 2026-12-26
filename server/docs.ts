@@ -89,6 +89,18 @@ const adminRecord = obj(
   record.required,
 )
 const slug = { ...text, example: 'balance' }
+const notification = obj({
+  id: uuid,
+  bookingId: uuid,
+  business: text,
+  kind: { ...text, enum: ['booking.created', 'booking.rescheduled', 'booking.cancelled'] },
+  startsAt: timestamp,
+  timezone: text,
+  previousStartsAt: { ...timestamp, nullable: true },
+  previousTimezone: { ...text, nullable: true },
+  createdAt: timestamp,
+  readAt: { ...timestamp, nullable: true },
+})
 const login = body(obj({ phone, code }))
 const config = obj({ failing: boolean })
 const idKey = {
@@ -133,7 +145,9 @@ export function specification(hosted = false) {
     },
     '/auth/me': {
       get: operation('Вход', 'Текущая сессия или null', {
-        responses: { 200: response({ ...obj({ ...contact, admin: boolean }), nullable: true }) },
+        responses: {
+          200: response({ ...obj({ ...contact, id: uuid, admin: boolean }), nullable: true }),
+        },
       }),
     },
     '/auth/logout': { post: operation('Вход', 'Завершить сессию', { responses: { 204: ok } }) },
@@ -261,6 +275,39 @@ export function specification(hosted = false) {
         },
       }),
     },
+    '/client/notifications': {
+      get: operation('Уведомления', 'Изменения моих записей администратором', {
+        security: secure,
+        description:
+          'В режиме inbox сообщения и актуальные записи возвращаются из одного снимка базы. В режиме summary доступны число непрочитанных и последнее сообщение.',
+        parameters: [
+          {
+            in: 'query',
+            name: 'view',
+            schema: { ...text, enum: ['inbox', 'summary'], default: 'inbox' },
+          },
+        ],
+        responses: {
+          200: response(
+            obj({ userId: uuid, unread: integer, items: list(notification), bookings: list(record) }, [
+              'userId',
+              'unread',
+              'items',
+            ]),
+          ),
+          ...errors(401, 422),
+        },
+      }),
+    },
+    '/client/notifications/read': {
+      post: operation('Уведомления', 'Отметить свои уведомления прочитанными', {
+        security: secure,
+        description:
+          'Используйте идентификаторы уведомлений. Новые сообщения, отсутствующие в запросе, остаются непрочитанными.',
+        requestBody: body(obj({ ids: { ...list(uuid), minItems: 1, maxItems: 200 } })),
+        responses: { 200: response(obj({ updated: integer })), ...errors(401, 422) },
+      }),
+    },
     '/client/bookings': {
       get: operation('Запись', 'Список записей клиента', {
         security: secure,
@@ -345,7 +392,7 @@ export function specification(hosted = false) {
     openapi: '3.0.3',
     info: {
       title: 'Слоты · API онлайн-записи',
-      version: '1.2.0',
+      version: '1.3.0',
       description:
         'Только вымышленные контакты. Для проверки войдите как клиент +79990000003 с кодом 0000. Сессия сохраняется в HttpOnly cookie.' +
         (hosted ? ' Данные этого браузера временные.' : ''),

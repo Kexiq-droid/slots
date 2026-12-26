@@ -232,6 +232,80 @@ with sync_playwright() as pw:
         page.locator('.quick-add').first.click()
         expect(dialog.locator('.chosen-time')).to_be_visible()
         btn('Закрыть').click()
+        # Keep the admin API session in memory while switching the UI to the client.
+        # Both sessions share the test's own isolated demo workspace.
+        owner=pw.request.new_context(base_url=base,storage_state=page.context.storage_state(),fail_on_status_code=True)
+        btn('Выйти').click()
+        page.wait_for_url(base+'/')
+        goto('/my-bookings')
+        page.get_by_text('Анна Смирнова').click()
+        btn('Продолжить').click()
+        code('Войти')
+        expect(page.locator('.inbox')).to_contain_text('Нет новых')
+        # Exercise opt-in/out without changing browser permissions or sending
+        # an actual OS notification from a test run.
+        page.evaluate("""() => {
+            window.testAlerts = [];
+            window.Notification = class {
+                static permission = 'default';
+                static async requestPermission(){ return this.permission='granted' }
+                constructor(title,options){window.testAlerts.push({title,options})}
+            }
+        }""")
+        calendar=owner.get('/api/v1/public/calendars/balance').json()
+        options=[s['startsAt'] for day in calendar['days'].values() for s in day if s['free']==5]
+        original_time,new_time=options[-1],options[-3]
+        body={'scheduleSlug':'balance','phone':'+79990000003','firstName':'Анна','lastName':'Смирнова','startsAt':original_time}
+        added=owner.post('/api/v1/admin/bookings',data=body).json()
+        route='/api/v1/admin/bookings/'+added['id']
+        row=page.locator('#booking-'+added['id'])
+        expect(row).to_be_visible(timeout=11000)
+        expect(page.locator('.inbox-item')).to_contain_text('Администратор добавил запись')
+        expect(page.locator('.nav-unread')).to_have_text('1')
+        assert page.evaluate('window.testAlerts.length')==0
+        page.locator('.inbox-toggle').click()
+        btn('Включить в браузере').click()
+        expect(btn('Отключить в браузере')).to_be_visible()
+        page.locator('.inbox-toggle').click()
+        original=row.locator('.details').inner_text()
+        row.get_by_text('Отменить запись').click()
+        owner.post(route+'/reschedule',data={'expectedStartsAt':original_time,'startsAt':new_time})
+        expect(page.locator('.nav-unread')).to_have_text('2',timeout=11000)
+        expect(btn('Да, отменить')).to_have_count(0)
+        expect(row.locator('.details')).not_to_have_text(original)
+        expect(row).to_contain_text('Перенесено с')
+        expect(page.locator('.inbox-item')).to_contain_text('Администратор перенёс запись')
+        expect(page.locator('.inbox-item del')).to_be_visible()
+        expect(page.locator('.client-toast')).to_contain_text('перенёс запись')
+        assert page.evaluate('window.testAlerts.length')==1
+        assert 'перенёс запись' in page.evaluate('window.testAlerts[0].title')
+        page.locator('.inbox-toggle').click()
+        btn('Отключить в браузере').click()
+        page.locator('.inbox-toggle').click()
+        btn('Скрыть уведомление').click()
+        snap('updates',True)
+        btn('К записи').click()
+        expect(page.locator('.nav-unread')).to_have_text('1')
+        owner.post(route+'/cancel',data={'expectedStartsAt':new_time})
+        expect(page.locator('.inbox-item').first).to_contain_text('Администратор отменил запись',timeout=11000)
+        expect(row).to_have_count(0)
+        assert page.evaluate('window.testAlerts.length')==1
+        expect(page.locator('.nav-unread')).to_have_text('2')
+        btn('Скрыть уведомление').click()
+        page.locator('.inbox-toggle').click()
+        expect(page.locator('.inbox-item')).to_have_count(3)
+        snap('inbox',True)
+        page.get_by_role('button',name='К отменённой записи').first.click()
+        expect(row).to_contain_text('Отменена')
+        expect(page.locator('.nav-unread')).to_have_text('1')
+        btn('Прочитать все').click()
+        expect(page.locator('.inbox')).to_contain_text('Всё прочитано')
+        page.reload(wait_until='networkidle')
+        expect(page.locator('.nav-unread')).to_have_count(0)
+        expect(page.locator('.inbox')).to_contain_text('Всё прочитано')
+        page.locator('.inbox-toggle').click()
+        expect(page.locator('.inbox-item')).to_have_count(3)
+        owner.dispose()
     finally:
         browser.close()
     assert not errors,errors

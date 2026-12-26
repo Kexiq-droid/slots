@@ -77,7 +77,7 @@ async function notify(
   },
   type: 'booking.created' | 'booking.cancelled' | 'booking.rescheduled',
   timestamp: Date,
-  previous?: Date,
+  adminChange?: { previous?: Date; previousZone?: string },
 ) {
   const event = {
     id: 'evt_' + randomUUID(),
@@ -89,7 +89,7 @@ async function notify(
       booking_format: booking.format,
       starts_at: i.starts_at,
       ends_at: i.ends_at,
-      previous_starts_at: previous,
+      previous_starts_at: adminChange?.previous,
       timezone: booking.zone,
       capacity: s.max_participants,
       booked_count: i.booked_count,
@@ -102,6 +102,21 @@ async function notify(
     s.webhook_url,
     event,
   ])
+  if (adminChange) {
+    await db.query(
+      `INSERT INTO client_notifications(event_id,booking_id,kind,starts_at,timezone,previous_starts_at,previous_timezone)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [
+        event.id,
+        booking.id,
+        type,
+        i.starts_at,
+        booking.zone,
+        adminChange.previous,
+        adminChange.previousZone,
+      ],
+    )
+  }
 }
 
 export async function book(db: PoolClient, data: z.infer<typeof input>, key?: string, owner?: string) {
@@ -175,6 +190,7 @@ export async function book(db: PoolClient, data: z.infer<typeof input>, key?: st
     },
     'booking.created',
     booking.created_at,
+    owner ? {} : undefined,
   )
   return { profile, id: booking.id, replayed: false }
 }
@@ -274,7 +290,7 @@ async function changeBooking(
       { ...person, format: s.booking_format, zone: s.timezone },
       'booking.rescheduled',
       changed.moved_at,
-      source.starts_at,
+      { previous: source.starts_at, previousZone: current.timezone },
     )
     return { id, status: 'confirmed', startsAt: target.starts_at }
   }
@@ -292,6 +308,7 @@ async function changeBooking(
       { ...person, format: current.booking_format, zone: current.timezone },
       'booking.cancelled',
       cancelled.cancelled_at,
+      {},
     )
   return { status: 'cancelled' }
 }

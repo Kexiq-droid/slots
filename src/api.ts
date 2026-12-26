@@ -5,7 +5,7 @@ export interface Contact {
   lastName: string
   phone: string
 }
-export type User = (Contact & { admin: boolean }) | null
+export type User = (Contact & { id: string; admin: boolean }) | null
 export interface Info {
   business: string
   slug: string
@@ -67,12 +67,19 @@ export async function api<T = unknown>(
     })
   return result
 }
-export function useLoad<T>(path: string, interval = 0) {
+export function useLoad<T>(path: string | null, interval = 0, background = false, account = '') {
   const [data, setData] = useState<T>()
+  const [loadedFor, setLoadedFor] = useState(account)
   const [error, setError] = useState('')
   const [version, setVersion] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
   useEffect(() => {
+    if (!path) {
+      setData(undefined)
+      setError('')
+      setRefreshing(false)
+      return
+    }
     let active = true
     let pending = false
     const refresh = async () => {
@@ -83,6 +90,7 @@ export function useLoad<T>(path: string, interval = 0) {
         const result = await api<T>(path)
         if (active) {
           setData(result)
+          setLoadedFor(account)
           setError('')
         }
       } catch (e) {
@@ -99,15 +107,21 @@ export function useLoad<T>(path: string, interval = 0) {
     const refreshVisible = () => {
       if (!document.hidden) void refresh()
     }
-    const timer = interval ? setInterval(refreshVisible, interval) : undefined
+    const timer = interval ? setInterval(background ? refresh : refreshVisible, interval) : undefined
     if (interval) document.addEventListener('visibilitychange', refreshVisible)
     return () => {
       active = false
       clearInterval(timer)
       document.removeEventListener('visibilitychange', refreshVisible)
     }
-  }, [path, version, interval])
-  return { data, error, refreshing, setData, reload: () => setVersion((x) => x + 1) }
+  }, [path, version, interval, background, account])
+  return {
+    data: loadedFor === account ? data : undefined,
+    error,
+    refreshing,
+    setData,
+    reload: () => setVersion((x) => x + 1),
+  }
 }
 export function message(e: unknown) {
   return e instanceof ApiError ? e.message : 'Сервис недоступен. Попробуйте ещё раз.'

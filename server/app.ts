@@ -8,6 +8,7 @@ import type { Pool } from 'pg'
 import { authRoutes, DemoOtp } from './auth.ts'
 import { calendarRoutes } from './calendar.ts'
 import { bookingRoutes } from './bookings.ts'
+import { notificationRoutes } from './notifications.ts'
 import { webhookRoutes } from './webhooks.ts'
 import { race } from './demo.ts'
 import { Problem } from './db.ts'
@@ -54,6 +55,7 @@ export async function makeApp(pool: Pool, full = true, internal = false) {
   if (full) {
     authRoutes(app, pool, otp)
     calendarRoutes(app, pool)
+    notificationRoutes(app, pool)
     await webhookRoutes(app, pool)
     let running = false
     app.post('/api/v1/demo/race', async () => {

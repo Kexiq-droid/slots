@@ -1,0 +1,271 @@
+.nav-unread,
+.unread-total {
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  line-height: 1;
+  padding-inline: 5px;
+  font-weight: 780;
+  font-size: 11px;
+  border-radius: 20px;
+  background: #6545db;
+  color: white;
+}
+.inbox {
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+.inbox.unread {
+  border-color: #d6cef9;
+}
+.inbox-top,
+.inbox-toggle,
+.change-title,
+.inbox-options,
+.inbox-controls,
+.client-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.inbox-top {
+  padding: 10px 20px;
+  gap: 14px;
+}
+.inbox-toggle {
+  font-size: 15px;
+  font-weight: 740;
+  min-height: 35px;
+}
+.inbox-toggle:hover,
+.inbox-toggle svg,
+.inbox.unread .inbox-summary {
+  color: var(--purple);
+}
+.inbox-toggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.inbox-summary,
+.inbox-options,
+.inbox p,
+.change-title time,
+.change-text del {
+  color: var(--muted);
+  font-size: 13px;
+}
+.inbox-summary {
+  margin-left: auto;
+}
+.inbox-top .icon {
+  min-height: 32px;
+  width: 32px;
+  border: none;
+  color: #74758a;
+}
+.inbox-top .icon svg {
+  width: 16px;
+}
+.inbox-options,
+.inbox p,
+.inbox-controls {
+  padding: 14px 22px;
+  gap: 9px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid #eeecf5;
+}
+.inbox-options {
+  background: #f9f8ff;
+}
+.inbox-options small {
+  width: 100%;
+}
+.inbox-item {
+  padding: 18px 22px;
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 15px;
+  border-top: 1px solid #eeecf5;
+}
+.inbox-item.new {
+  background: #fbfaff;
+}
+.change-icon {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: #6841d1;
+  background: #eeeaff;
+  border-radius: 12px;
+  align-self: start;
+}
+.cancelled .change-icon {
+  background: #fff0eb;
+  color: #ab412d;
+}
+.created .change-icon {
+  background: #ddf7ee;
+  color: #176952;
+}
+.change-text {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: #56596d;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.change-title {
+  flex-wrap: wrap;
+  gap: 4px 9px;
+  color: var(--ink);
+  font-size: 15px;
+}
+.inbox .change-title strong {
+  text-decoration: none;
+}
+.change-title i {
+  width: 7px;
+  height: 7px;
+  background: var(--purple);
+  border-radius: 50%;
+}
+.change-title time {
+  margin-left: auto;
+  font-size: 12px;
+  white-space: nowrap;
+  margin-right: 20px;
+}
+.change-text b {
+  font-size: 13px;
+  font-weight: 730;
+}
+.change-text small {
+  color: #8f4c27;
+}
+.inbox-controls button:last-child {
+  margin-left: auto;
+}
+.selected-booking {
+  box-shadow: 0 0 0 2px #8c75ef;
+  scroll-margin: 20px;
+}
+.client-toast {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  background: #fff;
+  box-shadow: 0 10px 42px #12123024;
+  border: 1px solid #d6cef9;
+  border-radius: 16px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 13px 15px;
+  gap: 14px;
+  color: var(--purple);
+}
+.client-toast a {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 740;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.client-toast small {
+  font-weight: 550;
+}
+.client-toast .icon {
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  .nav-unread {
+    position: absolute;
+    top: 3px;
+    right: -8px;
+    height: 16px;
+    min-width: 16px;
+    padding: 2px 4px;
+    font-size: 10px;
+  }
+  .inbox-top {
+    padding: 10px 13px;
+    gap: 6px;
+  }
+  .inbox-toggle {
+    gap: 7px;
+    font-size: 14px;
+  }
+  .inbox-item {
+    grid-template-columns: 30px minmax(0, 1fr);
+    padding: 14px;
+    gap: 9px;
+  }
+  .inbox-summary {
+    font-size: 11px;
+  }
+  .inbox.unread .inbox-summary {
+    display: none;
+  }
+  .inbox-top .icon {
+    margin-left: auto;
+  }
+  .inbox-top .inbox-summary + .icon {
+    margin-left: 2px;
+  }
+  .inbox.unread .inbox-top .icon {
+    margin-left: auto;
+  }
+  .change-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+  .change-title {
+    font-size: 14px;
+    gap: 2px 5px;
+  }
+  .change-title time {
+    width: 100%;
+    margin: 0;
+    font-size: 11px;
+  }
+  .change-text {
+    font-size: 13px;
+  }
+  .change-text del {
+    font-size: 12px;
+  }
+  .show-current {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .inbox-controls,
+  .inbox-options,
+  .inbox p {
+    padding: 12px 14px;
+  }
+  .inbox .clear {
+    font-size: 12px;
+  }
+  .client-toast {
+    padding: 12px;
+    gap: 9px;
+  }
+  .client-toast a {
+    font-size: 13px;
+  }
+}
+@media (max-width: 380px) {
+  .inbox .inbox-summary {
+    display: none;
+  }
+  .inbox .inbox-top .inbox-summary + .icon {
+    margin-left: auto;
+  }
+}

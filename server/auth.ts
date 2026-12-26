@@ -157,7 +157,7 @@ export function authRoutes(app: FastifyInstance, pool: Pool, otp: OtpProvider) {
     return (
       (
         await pool.query(
-          `SELECT first_name AS "firstName",last_name AS "lastName",
+          `SELECT u.id,first_name AS "firstName",last_name AS "lastName",
       phone_e164 AS phone, t.id IS NOT NULL AS admin FROM users u LEFT JOIN tenants t
       ON t.owner_user_id=u.id WHERE u.id=$1`,
           [actor.sub],

@@ -420,6 +420,77 @@ it('администратор создаёт, переносит и отмен�
     'booking.created',
     'booking.rescheduled',
   ])
+  const inbox = (await request('/client/notifications', undefined, client)).json()
+  expect(inbox.unread).toBe(3)
+  expect(inbox.items).toMatchObject([
+    { kind: 'booking.cancelled', bookingId: id, startsAt, readAt: null },
+    { kind: 'booking.rescheduled', bookingId: id, previousStartsAt: c.startsAt, startsAt },
+    { kind: 'booking.created', bookingId: id, startsAt: c.startsAt },
+  ])
+  expect(inbox.bookings).toEqual(await mine())
+})
+it('только адресат видит изменения, чтение не затрагивает новые уведомления и переживает повторный вход', async () => {
+  const c = await setup(55, 3)
+  const created = await c.reserve(906),
+    client = session(created)
+  const other = session(await c.reserve(907))
+  const url = '/client/notifications'
+  const inbox = async (cookie: string) => (await request(url, undefined, cookie)).json()
+  const mark = async (cookie: string, ids: string[]) =>
+    (await request(url + '/read', { ids }, cookie)).json()
+  expect((await request(url)).statusCode).toBe(401)
+  expect((await request(url + '/read', { ids: [randomUUID()] })).statusCode).toBe(401)
+  expect((await request(url + '/read', { ids: [] }, client)).statusCode).toBe(422)
+  expect((await inbox(client)).unread).toBe(0)
+  const id = created.json().id
+  const move = (expectedStartsAt: string, startsAt: string) =>
+    request('/admin/bookings/' + id + '/reschedule', { expectedStartsAt, startsAt }, c.admin)
+  const times = await c.read()
+  const second = times[16].startsAt,
+    third = times[17].startsAt
+  expect((await move(c.startsAt, second)).statusCode).toBe(200)
+  const first = (await inbox(client)).items[0]
+  expect(first).toMatchObject({
+    bookingId: id,
+    kind: 'booking.rescheduled',
+    startsAt: second,
+    previousStartsAt: c.startsAt,
+  })
+  expect((await inbox(other)).items).toEqual([])
+  expect(await mark(other, [first.id])).toEqual({ updated: 0 })
+  expect((await move(c.startsAt, third)).statusCode).toBe(409)
+  expect((await move(second, third)).statusCode).toBe(200)
+  expect(await mark(client, [first.id])).toEqual({ updated: 1 })
+  expect(await mark(client, [first.id])).toEqual({ updated: 0 })
+  const again = session(
+    await request('/auth/client/verify', { phone: profile(906).phone, code: '0000' }),
+  )
+  const result = await inbox(again)
+  expect(result.unread).toBe(1)
+  expect(result.items).toHaveLength(2)
+  expect(result.items[1].readAt).toBeTruthy()
+  expect(result.items[1].startsAt).toBe(second)
+  expect(result.items[0].previousStartsAt).toBe(second)
+  expect(result.bookings[0].startsAt).toBe(third)
+  const summary = (await request(url + '?view=summary', undefined, again)).json()
+  expect(summary.items).toEqual([result.items[0]])
+  expect(summary.bookings).toBeUndefined()
+})
+it('откат изменения не оставляет клиенту уведомления', async () => {
+  const c = await setup(56, 1)
+  const client = session(await c.reserve(908))
+  const { code, ...body } = c.data(908)
+  const startsAt = (await c.read())[16].startsAt
+  const actor = (await request('/auth/me', undefined, c.admin)).json().id
+  await expect(
+    tx(temp.pool, async (db) => {
+      await book(db, { ...body, startsAt }, 'cancel-transaction', actor)
+      throw new Error('test-rollback')
+    }),
+  ).rejects.toThrow('test-rollback')
+  const inbox = (await request('/client/notifications', undefined, client)).json()
+  expect(inbox.items).toEqual([])
+  expect(inbox.bookings).toHaveLength(1)
 })
 it('защищает исходную запись при конфликте, дубликате и одновременном переносе', async () => {
   const c = await setup(53, 2)
@@ -486,6 +557,8 @@ it('Swagger UI загружает локальные ресурсы и опис�
     expect((await app.inject({ url })).statusCode).toBe(200)
   }
   const doc = (await app.inject({ url: '/openapi.json' })).json()
+  expect(doc.paths['/client/notifications'].get.responses['200']).toBeTruthy()
+  expect(doc.paths['/client/notifications/read'].post.security).toEqual([{ Session: [] }])
   expect(doc.paths['/bookings'].post.parameters[0].name).toBe('Idempotency-Key')
   expect(doc.paths['/admin/bookings'].post.parameters[0].name).toBe('Idempotency-Key')
   expect(doc.paths['/admin/bookings/{id}/reschedule'].post.responses['409']).toBeTruthy()
