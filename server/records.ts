@@ -20,6 +20,7 @@ export async function listBookings(
     await db.query(
       `SELECT b.id, i.starts_at AS "startsAt", i.ends_at AS "endsAt",
     b.status,b.timezone,b.booking_format AS "bookingFormat",s.public_slug AS slug,
+    b.previous_starts_at AS "previousStartsAt",b.moved_at AS "movedAt",
     coalesce(t.name,u.first_name||' '||u.last_name) AS business,
     b.client_first_name||' '||b.client_last_name AS client,b.client_phone_e164 AS phone ${extra}
     FROM bookings b JOIN slot_instances i ON i.id=b.slot_instance_id

@@ -1,3 +1,209 @@
+.diary-tools .create-visit {
+  min-height: 40px;
+  padding: 0 15px;
+  gap: 7px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.diary-tools .view-tabs {
+  margin-left: auto;
+}
+.quick-add {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 8px;
+  color: #6042da;
+  background: #f0edff;
+  font-size: 12px;
+  opacity: 0;
+}
+.quick-add:hover,
+.quick-add:focus-visible {
+  opacity: 1;
+}
+.attendee-actions,
+.action-footer,
+.chosen-time,
+.action-client span,
+.slot-choice,
+.booking-notice,
+.add-attendee {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.attendee-actions {
+  margin-top: 11px;
+  border-top: 1px solid #e8e8f4;
+  justify-content: space-between;
+  padding-top: 7px;
+  flex-wrap: wrap;
+}
+.attendee-actions button {
+  min-height: 32px;
+}
+.attendee-actions .cancel-visit {
+  color: #b24c36;
+}
+.booking-edit,
+.action-client {
+  display: grid;
+  gap: 15px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.action-client {
+  border: 1px solid #e7e4f6;
+  padding: 14px;
+  border-radius: 14px;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+.action-client strong {
+  font-size: 16px;
+}
+.action-client span {
+  font-size: 13px;
+  color: #64647a;
+}
+.dialog-inner p {
+  font-size: 14px;
+  line-height: 1.55;
+}
+.slot-choice {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.editor-times {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+.editor-times button {
+  color: #463c73;
+  border: 1px solid #e5e3f2;
+  border-radius: 11px;
+  padding: 9px 2px;
+  display: grid;
+  gap: 3px;
+  font-size: 14px;
+  font-weight: 720;
+}
+.editor-times button:hover {
+  border-color: #a998ff;
+}
+.editor-times small {
+  font-size: 11px;
+  font-weight: 610;
+}
+.editor-times [aria-pressed='true'] {
+  background: var(--purple);
+  border-color: var(--purple);
+  color: white;
+}
+.editor-times [aria-pressed='true'] small {
+  color: white;
+}
+.chosen-time {
+  padding: 10px 12px;
+  color: #4932b4;
+  font-weight: 720;
+  background: #f2efff;
+  border-radius: 10px;
+}
+.action-footer {
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 8px 0 12px;
+  position: sticky;
+  bottom: 0;
+  background: #fff;
+  margin-bottom: -12px;
+}
+.action-footer .primary {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 0 16px;
+}
+.booking-notice {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  border: 1px solid #d5ecdc;
+  background: white;
+  box-shadow: 0 8px 36px #1614431c;
+  padding: 13px 15px;
+  max-width: calc(100vw - 24px);
+  width: max-content;
+  border-radius: 16px;
+  font-weight: 700;
+  color: #146759;
+}
+.booking-notice button {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+.booking-notice small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 3px;
+  font-weight: 560;
+}
+@media (max-width: 1050px) {
+  .diary-tools .view-tabs {
+    margin-left: 0;
+  }
+  .diary-tools .create-visit {
+    font-size: 13px;
+    padding: 0 12px;
+  }
+}
+@media (min-width: 761px) and (max-width: 950px) {
+  .diary-tools .view-tabs {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .diary-tools .view-tabs button {
+    flex: 1;
+  }
+}
+@media (max-width: 760px) {
+  .diary-tools .create-visit {
+    width: 100%;
+    font-size: 14px;
+  }
+  .attendee-actions .clear {
+    font-size: 12px;
+  }
+  .editor-times {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .booking-edit {
+    gap: 12px;
+  }
+  .booking-edit input,
+  .booking-edit select {
+    height: 42px;
+  }
+  .action-footer .primary,
+  .action-footer .secondary,
+  .action-footer .danger {
+    font-size: 13px;
+    padding: 0 10px;
+  }
+  .action-footer .primary {
+    flex: 1;
+  }
+  .booking-notice {
+    bottom: 14px;
+    font-size: 13px;
+  }
+}
 .admin-home {
   --line: #e9e9f2;
   --faint: #f8f9fc;

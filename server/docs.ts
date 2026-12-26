@@ -74,6 +74,8 @@ const record = obj({
   timezone: text,
   startsAt: timestamp,
   endsAt: timestamp,
+  previousStartsAt: { ...timestamp, nullable: true },
+  movedAt: { ...timestamp, nullable: true },
   status: { ...text, enum: ['confirmed', 'cancelled'] },
 })
 const adminRecord = obj(
@@ -162,6 +164,50 @@ export function specification(hosted = false) {
         responses: { 200: response(obj({ slug })), ...errors(401, 403, 422) },
       }),
     },
+    '/admin/bookings': {
+      post: operation('Расписание', 'Записать клиента в свой календарь', {
+        security: secure,
+        description:
+          'Выберите свободный startsAt из своего публичного календаря. Сессия владельца сохраняется. Ключ повтора привязан к администратору.',
+        parameters: [idKey],
+        requestBody: body(obj({ scheduleSlug: slug, startsAt: timestamp, ...contact })),
+        responses: {
+          201: {
+            ...response(obj({ id: uuid, status: { ...text, enum: ['confirmed'] } })),
+            headers: { 'Idempotency-Replayed': { schema: boolean } },
+          },
+          ...errors(401, 403, 409, 422),
+        },
+      }),
+    },
+    '/admin/bookings/{id}/reschedule': {
+      post: operation('Расписание', 'Перенести запись клиента', {
+        security: secure,
+        parameters: [path('id', uuid)],
+        description:
+          'Передайте текущее время начала в expectedStartsAt и новое в startsAt. Идентификатор записи сохраняется. При конфликте исходное место остаётся за клиентом.',
+        requestBody: body(obj({ expectedStartsAt: timestamp, startsAt: timestamp })),
+        responses: {
+          200: response(
+            obj({ id: uuid, startsAt: timestamp, status: { ...text, enum: ['confirmed'] } }),
+          ),
+          ...errors(401, 404, 409, 422),
+        },
+      }),
+    },
+    '/admin/bookings/{id}/cancel': {
+      post: operation('Расписание', 'Отменить запись клиента', {
+        security: secure,
+        parameters: [path('id', uuid)],
+        description:
+          'Повторная отмена безопасна. Укажите expectedStartsAt для защиты от отмены уже перенесённой записи.',
+        requestBody: { ...body(obj({ expectedStartsAt: timestamp }, [])), required: false },
+        responses: {
+          200: response(obj({ status: { ...text, enum: ['cancelled'] } })),
+          ...errors(401, 404, 409, 422),
+        },
+      }),
+    },
     '/public/calendars/{slug}': {
       get: operation('Запись', 'Получить даты и доступные слоты', {
         parameters: [
@@ -225,6 +271,7 @@ export function specification(hosted = false) {
       post: operation('Запись', 'Отменить свою запись', {
         security: secure,
         parameters: [path('id', uuid)],
+        requestBody: { ...body(obj({ expectedStartsAt: timestamp }, [])), required: false },
         responses: {
           200: response(obj({ status: { ...text, enum: ['cancelled'] } })),
           ...errors(401, 403, 404, 409, 422),

@@ -360,6 +360,121 @@ it('ошибка до коммита не расходует ключ, повт�
   expect((await send(cal.data(822))).statusCode).toBe(201)
 })
 
+it('администратор создаёт, переносит и отменяет одну запись без смены сессии и повторных событий', async () => {
+  const c = await setup(51, 3),
+    foreign = await setup(52, 1)
+  const { code, ...body } = c.data(901)
+  const add = (payload: object = body) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/bookings',
+      payload,
+      headers: { cookie: c.admin, 'idempotency-key': 'reception-1' },
+    })
+  expect((await request('/admin/bookings', body)).statusCode).toBe(401)
+  expect((await request('/admin/bookings', body, foreign.admin)).statusCode).toBe(403)
+  const first = await add()
+  expect(first.statusCode, first.body).toBe(201)
+  expect(first.headers['set-cookie']).toBeUndefined()
+  const id = first.json().id
+  const api = '/admin/bookings/' + id
+  const startsAt = (await c.read())[16].startsAt
+  const move = { startsAt, expectedStartsAt: c.startsAt }
+  const client = session(await request('/auth/client/verify', { phone: body.phone, code }))
+  expect((await request('/admin/bookings', body, client)).statusCode).toBe(403)
+  for (const other of [foreign.admin, client]) {
+    expect((await request(api + '/cancel', {}, other)).statusCode).toBe(404)
+    expect((await request(api + '/reschedule', move, other)).statusCode).toBe(404)
+  }
+  const result = await request(api + '/reschedule', move, c.admin)
+  expect(result.statusCode, result.body).toBe(200)
+  expect(result.json()).toMatchObject({ id, startsAt })
+  const replay = await add()
+  expect(replay.body).toBe(first.body)
+  expect(replay.headers['idempotency-replayed']).toBe('true')
+  expect((await add({ ...body, startsAt })).statusCode).toBe(409)
+  const mine = async () => (await request('/client/bookings', undefined, client)).json()
+  expect(await mine()).toMatchObject([
+    { id, startsAt, previousStartsAt: c.startsAt, status: 'confirmed' },
+  ])
+  const free = async () => (await c.read()).slice(15, 17).map((s) => s.free)
+  expect(await free()).toEqual([3, 2])
+  expect((await request(api + '/cancel', { expectedStartsAt: c.startsAt }, c.admin)).statusCode).toBe(
+    409,
+  )
+  expect(
+    (await request('/client/bookings/' + id + '/cancel', { expectedStartsAt: c.startsAt }, client))
+      .statusCode,
+  ).toBe(409)
+  const cancel = () => request(api + '/cancel', { expectedStartsAt: startsAt }, c.admin)
+  expect((await Promise.all([cancel(), cancel()])).map((r) => r.statusCode)).toEqual([200, 200])
+  expect(await free()).toEqual([3, 3])
+  expect(await mine()).toMatchObject([{ id, status: 'cancelled' }])
+  expect((await request(api + '/reschedule', move, c.admin)).statusCode).toBe(409)
+  const events = await temp.pool.query(
+    "SELECT payload->>'type' AS type FROM outbox_events WHERE payload->'data'->>'booking_id'=$1 ORDER BY type",
+    [id],
+  )
+  expect(events.rows.map((e) => e.type)).toEqual([
+    'booking.cancelled',
+    'booking.created',
+    'booking.rescheduled',
+  ])
+})
+it('защищает исходную запись при конфликте, дубликате и одновременном переносе', async () => {
+  const c = await setup(53, 2)
+  const first = await c.reserve(902)
+  const times = await c.read()
+  const move = (n: number) =>
+    request(
+      '/admin/bookings/' + first.json().id + '/reschedule',
+      { expectedStartsAt: c.startsAt, startsAt: times[n].startsAt },
+      c.admin,
+    )
+  const bookAt = (n: number, id: number) =>
+    request('/bookings', { ...c.data(id), startsAt: times[n].startsAt })
+  await bookAt(16, 902)
+  expect((await move(16)).statusCode).toBe(409)
+  await bookAt(16, 903)
+  expect((await move(16)).statusCode).toBe(409)
+  expect((await c.read()).slice(15, 17).map((s) => s.free)).toEqual([1, 0])
+  const responses = await Promise.all([move(17), move(18)])
+  expect(responses.map((r) => r.statusCode).sort()).toEqual([200, 409])
+  expect((await c.read())[15].free).toBe(2)
+  expect(
+    (await c.read())
+      .slice(17, 19)
+      .map((s) => s.free)
+      .sort(),
+  ).toEqual([1, 2])
+})
+it('одновременные перенос и бронирование последнего места не теряют исходную запись', async () => {
+  const c = await setup(54, 1)
+  const first = await c.reserve(904)
+  const startsAt = (await c.read())[16].startsAt
+  const [move, create] = await Promise.all([
+    request(
+      '/admin/bookings/' + first.json().id + '/reschedule',
+      { expectedStartsAt: c.startsAt, startsAt },
+      c.admin,
+    ),
+    request('/bookings', { ...c.data(905), startsAt }),
+  ])
+  expect([
+    [200, 409],
+    [409, 201],
+  ]).toContainEqual([move.statusCode, create.statusCode])
+  expect((await c.read()).slice(15, 17).map((s) => s.free)).toEqual([move.statusCode === 200 ? 1 : 0, 0])
+  const mine = (await request('/client/bookings', undefined, session(first))).json()
+  expect(mine).toMatchObject([
+    {
+      id: first.json().id,
+      status: 'confirmed',
+      startsAt: move.statusCode === 200 ? startsAt : c.startsAt,
+    },
+  ])
+})
+
 it('Swagger UI загружает локальные ресурсы и описывает маршрут записи', async () => {
   for (const url of [
     '/docs',
@@ -372,6 +487,9 @@ it('Swagger UI загружает локальные ресурсы и опис�
   }
   const doc = (await app.inject({ url: '/openapi.json' })).json()
   expect(doc.paths['/bookings'].post.parameters[0].name).toBe('Idempotency-Key')
+  expect(doc.paths['/admin/bookings'].post.parameters[0].name).toBe('Idempotency-Key')
+  expect(doc.paths['/admin/bookings/{id}/reschedule'].post.responses['409']).toBeTruthy()
+  expect(doc.paths['/admin/bookings/{id}/cancel'].post.responses['200']).toBeTruthy()
   expect(doc.paths['/bookings'].post.responses['201'].headers['Idempotency-Replayed']).toBeTruthy()
   expect((await app.inject({ url: '/docs/json' })).json()).toEqual(doc)
 })

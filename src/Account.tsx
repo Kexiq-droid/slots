@@ -148,6 +148,12 @@ function Details({ item }: { item: RecordItem }) {
         {dayMonth(item.startsAt, item.timezone)}, {interval(item.startsAt, item.timezone)} ·{' '}
         {zoneLabel(item.timezone)}
       </div>
+      {item.previousStartsAt && (
+        <small>
+          Перенесено с {dayMonth(item.previousStartsAt, item.timezone)},{' '}
+          {interval(item.previousStartsAt, item.timezone)}
+        </small>
+      )}
       <div>
         <Users />
         {item.bookingFormat === 'group' ? 'Групповая' : 'Индивидуальная'}
@@ -158,7 +164,7 @@ function Details({ item }: { item: RecordItem }) {
 export function MyBookings() {
   const { data, error, reload } = useLoad<RecordItem[]>('/client/bookings', 20000)
   const [history, historyMode] = useState(false)
-  const [pending, setPending] = useState('')
+  const [pending, setPending] = useState<RecordItem>()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   if (!data) return <Loading error={error} />
@@ -170,10 +176,13 @@ export function MyBookings() {
     setBusy(true)
     setProblem('')
     try {
-      await api('/client/bookings/' + pending + '/cancel', {})
+      if (!pending) return
+      await api('/client/bookings/' + pending.id + '/cancel', { expectedStartsAt: pending.startsAt })
       reload()
-      setPending('')
+      setPending(undefined)
     } catch (e) {
+      reload()
+      setPending(undefined)
       setProblem(message(e))
     } finally {
       setBusy(false)
@@ -209,17 +218,17 @@ export function MyBookings() {
               {item.status === 'cancelled' ? 'Отменена' : 'Подтверждена'}
             </span>
             {!history &&
-              (pending === item.id ? (
+              (pending?.id === item.id && pending.startsAt === item.startsAt ? (
                 <div className="confirm">
                   <button className="danger" disabled={busy} onClick={cancel}>
                     Да, отменить
                   </button>
-                  <button className="secondary" disabled={busy} onClick={() => setPending('')}>
+                  <button className="secondary" disabled={busy} onClick={() => setPending(undefined)}>
                     Назад
                   </button>
                 </div>
               ) : (
-                <button className="secondary" onClick={() => setPending(item.id)}>
+                <button className="secondary" onClick={() => setPending(item)}>
                   Отменить запись
                 </button>
               ))}
@@ -282,7 +291,7 @@ export function Admin() {
           {settings ? (
             preview
           ) : (
-            <button className="primary" onClick={() => share(true)}>
+            <button className="secondary" onClick={() => share(true)}>
               <Link2 size={18} />
               Ссылка для записи
             </button>

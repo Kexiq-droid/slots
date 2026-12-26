@@ -22,6 +22,8 @@ export type RecordItem = Pick<Info, 'business' | 'timezone' | 'bookingFormat' | 
   id: string
   startsAt: string
   endsAt: string
+  previousStartsAt?: string | null
+  movedAt?: string | null
   status: 'confirmed' | 'cancelled'
   client: string
   phone: string

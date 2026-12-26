@@ -16,7 +16,10 @@ import {
   CalendarOff,
   ChevronDown,
   Globe2,
+  Plus,
+  CalendarClock,
 } from 'lucide-react'
+import { BookingEditor, actionTitles, type Action, type Saved, type EditBooking } from './AdminActions'
 import { dayMonth, interval, when, weekdays, zoneLabel, type Settings, type AdminBooking } from './api'
 import {
   caption,
@@ -70,7 +73,10 @@ export function Popup({
       ref={dialog}
       className="diary-dialog"
       aria-labelledby="dialog-title"
-      onCancel={close}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) close()
       }}
@@ -89,6 +95,7 @@ export function Popup({
 }
 
 function Contact({
+  edit,
   item,
   now,
   zone,
@@ -98,6 +105,7 @@ function Contact({
   now: number
   zone: string
   active: boolean
+  edit: EditBooking
 }) {
   const [copied, setCopied] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -131,11 +139,23 @@ function Contact({
         {failed && <small>Выделите номер вручную</small>}
       </div>
       <small>Создана {fullDate(item.createdAt, zone)}</small>
+      {item.previousStartsAt && <small>Перенесена с {fullDate(item.previousStartsAt, zone)}</small>}
       {item.cancelledAt && <small>Отменена {fullDate(item.cancelledAt, zone)}</small>}
       {item.timezone !== zone && (
         <small>
           При записи — {fullDate(item.startsAt, item.timezone)} · {zoneLabel(item.timezone)}
         </small>
+      )}
+      {state === 'next' && (
+        <div className="attendee-actions">
+          <button className="clear" onClick={() => edit({ kind: 'move', item })}>
+            <CalendarClock size={15} />
+            Перенести
+          </button>
+          <button className="clear cancel-visit" onClick={() => edit({ kind: 'cancel', item })}>
+            Отменить запись
+          </button>
+        </div>
       )}
     </article>
   )
@@ -143,6 +163,7 @@ function Contact({
 
 type OpenSlot = (slot: SlotGroup, clientId?: string) => void
 function SlotInfo({
+  edit,
   slot,
   zone,
   now,
@@ -150,6 +171,7 @@ function SlotInfo({
   close,
 }: {
   slot: SlotGroup
+  edit: EditBooking
   zone: string
   now: number
   selected?: string
@@ -194,6 +216,15 @@ function SlotInfo({
       {info.bookedCount > info.capacity && (
         <small>Лимит уменьшен. Ранее созданные записи сохранены.</small>
       )}
+      {Date.parse(slot.start) > now && info.bookedCount < info.capacity && (
+        <button
+          className="secondary add-attendee"
+          onClick={() => edit({ kind: 'add', day: slot.day, clock: slot.clock })}
+        >
+          <Plus size={16} />
+          Добавить клиента
+        </button>
+      )}
       {slot.all.length > 6 && (
         <input
           type="search"
@@ -206,6 +237,7 @@ function SlotInfo({
       <div className="attendees">
         {participants.map((item) => (
           <Contact
+            edit={edit}
             item={item}
             zone={zone}
             now={now}
@@ -283,6 +315,7 @@ function SlotButton({ slot, now, open }: { slot: SlotGroup; now: number; open: O
 }
 
 type Board = {
+  add?: EditBooking
   settings: Settings
   now: number
   byDay: Map<string, SlotGroup[]>
@@ -291,7 +324,7 @@ type Board = {
   today: string
   goDay: (date: string) => void
 }
-function Week({ settings, now, byDay, open, days, today, goDay }: Board) {
+function Week({ settings, now, byDay, open, days, today, goDay, add }: Board) {
   const cells = days.map((day) => {
     const groups = byDay.get(day) ?? []
     const hours = new Map<number, SlotGroup[]>()
@@ -341,6 +374,20 @@ function Week({ settings, now, byDay, open, days, today, goDay }: Board) {
                 {hours.get(hour)?.map((g) => (
                   <SlotButton key={g.start} slot={g} now={now} open={open} />
                 ))}
+                {add &&
+                  active &&
+                  !hours.has(hour) &&
+                  day <= shift(today, 13) &&
+                  (day > today || (day === today && hour > h)) && (
+                    <button
+                      className="quick-add"
+                      aria-label={'Добавить запись на ' + dayMonth(day) + ', ' + clock(hour)}
+                      onClick={() => add({ kind: 'add', day, clock: clock(hour) })}
+                    >
+                      <Plus size={17} />
+                      {clock(hour)}
+                    </button>
+                  )}
                 {day === today && hour === h && (
                   <div
                     className="now-line"
@@ -535,6 +582,14 @@ export function AdminCalendar({
   const [from, setFrom] = useState(''),
     [to, setTo] = useState('')
   const [selection, choose] = useState<{ start: string; id?: string }>()
+  const [action, edit] = useState<Action>()
+  const [busy, setBusy] = useState(false)
+  const [notice, announce] = useState<Saved>()
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => announce(undefined), 6000)
+    return () => clearTimeout(timer)
+  }, [notice])
   const { records, slots, byDay } = useMemo(
     () => indexDiary(bookings, timezone, filter, now),
     [bookings, timezone, filter, now],
@@ -547,7 +602,10 @@ export function AdminCalendar({
       ? day.slice(0, 7) === date.slice(0, 7)
       : day >= days[0] && day <= days.at(-1)!
   })
-  const open: OpenSlot = (slot, id) => choose({ start: slot.start, id })
+  const open: OpenSlot = (slot, id) => {
+    announce(undefined)
+    choose({ start: slot.start, id })
+  }
   const cancelled = visible.filter((b) => b.status === 'cancelled').length
   const selected = selection && slots.get(selection.start)
   const goDay = (day: string) => {
@@ -558,8 +616,12 @@ export function AdminCalendar({
     selectDate(
       view === 'month' ? changeMonth(date, step) : shift(date, (view === 'week' ? 7 : 1) * step),
     )
-  const board = { settings, now, days, today, byDay, open, goDay }
   const filtered = filter.query || filter.phase || filter.format || (view === 'list' && (from || to))
+  const startEdit: EditBooking = (action) => {
+    announce(undefined)
+    edit(action)
+  }
+  const board = { settings, now, days, today, byDay, open, goDay, add: filtered ? undefined : startEdit }
   const listAll = () => {
     setView('list')
     setFrom('')
@@ -569,6 +631,21 @@ export function AdminCalendar({
     apply(noFilters)
     setFrom('')
     setTo('')
+  }
+  const finish = (result: Saved) => {
+    edit(undefined)
+    choose(undefined)
+    if (action?.kind !== 'cancel') {
+      const target = localDate(result.startsAt, timezone)
+      selectDate(target)
+      if (view === 'list' && ((from && from > target) || (to && to < target))) {
+        setFrom('')
+        setTo('')
+      }
+      if (filter.phase || filter.format || action?.kind === 'add') apply(noFilters)
+    }
+    announce(result)
+    reload()
   }
   const next = records.find((b) => phase(b, now) === 'next' || phase(b, now) === 'live')
   const counts = days.map(
@@ -616,6 +693,13 @@ export function AdminCalendar({
             </button>
           ))}
         </div>
+        <button
+          className="primary create-visit"
+          onClick={() => startEdit({ kind: 'add', day: view === 'list' ? from || today : date })}
+        >
+          <Plus size={17} />
+          Добавить запись
+        </button>
       </div>
       <div className="diary-filters">
         <div className="find">
@@ -766,8 +850,51 @@ export function AdminCalendar({
           </button>
         )}
       </div>
-      {selected && (
+      {notice && (
+        <div role="status" className="booking-notice">
+          <Check size={19} />
+          <span>
+            {notice.message}
+            <small>
+              {dayMonth(notice.startsAt, timezone)}, {interval(notice.startsAt, timezone)}
+            </small>
+          </span>
+          {slots.get(notice.startsAt)?.all.some((b) => b.id === notice.id) && (
+            <button
+              className="clear"
+              onClick={() => {
+                choose({ start: notice.startsAt, id: notice.id })
+                announce(undefined)
+              }}
+            >
+              Открыть
+            </button>
+          )}
+          <button aria-label="Скрыть уведомление" onClick={() => announce(undefined)}>
+            <X size={16} />
+          </button>
+        </div>
+      )}
+      {action && (
+        <Popup
+          title={actionTitles[action.kind]}
+          close={() => {
+            if (!busy) edit(undefined)
+          }}
+        >
+          <BookingEditor
+            action={action}
+            settings={settings}
+            busy={busy}
+            setBusy={setBusy}
+            close={() => edit(undefined)}
+            done={finish}
+          />
+        </Popup>
+      )}
+      {selected && !action && (
         <SlotInfo
+          edit={startEdit}
           key={selected.start}
           slot={selected}
           zone={timezone}
